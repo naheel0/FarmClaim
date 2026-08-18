@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { useApp } from "@/lib/store";
 import { Button } from "@/components/ui/button";
 import {
@@ -37,6 +37,7 @@ export function Navbar() {
   const route = useApp((s) => s.route);
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
+  const scrollTimerRef = useRef<ReturnType<typeof setTimeout>>(null);
 
   // With hash-based routing, raw href="#features" would be parsed as a route → 404.
   // Instead: navigate home first (if needed), then smooth-scroll to the section.
@@ -45,7 +46,7 @@ export function Navbar() {
       document.querySelector(id)?.scrollIntoView({ behavior: "smooth" });
     if (route.path !== "/" && route.path !== "") {
       navigate("/");
-      setTimeout(doScroll, 100); // wait for landing page to mount
+      scrollTimerRef.current = setTimeout(doScroll, 100); // wait for landing page to mount
     } else {
       doScroll();
     }
@@ -55,7 +56,10 @@ export function Navbar() {
     const onScroll = () => setScrolled(window.scrollY > 12);
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      if (scrollTimerRef.current) clearTimeout(scrollTimerRef.current);
+    };
   }, []);
 
   return (
@@ -81,10 +85,10 @@ export function Navbar() {
               <div className="absolute -top-1 -right-1 h-3 w-3 rounded-full bg-amber-400 ring-2 ring-white" />
             </div>
             <div className="flex flex-col items-start leading-none">
-              <span className="font-serif text-lg font-semibold text-foreground">
+              <span className={cn("font-serif text-lg font-semibold transition-colors duration-300", scrolled ? "text-foreground" : "text-white")}>
                 FarmClaim
               </span>
-              <span className="text-[10px] uppercase tracking-widest text-muted-foreground">
+              <span className={cn("text-[10px] uppercase tracking-widest transition-colors duration-300", scrolled ? "text-muted-foreground" : "text-white/70")}>
                 AI Crop Insurance
               </span>
             </div>
@@ -96,7 +100,12 @@ export function Navbar() {
               <button
                 key={link.href}
                 onClick={() => scrollToSection(link.href)}
-                className="px-3 py-2 text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-foreground/5 rounded-lg transition-colors"
+                className={cn(
+                  "px-3 py-2 text-sm font-medium rounded-lg transition-colors",
+                  scrolled
+                    ? "text-muted-foreground hover:text-foreground hover:bg-foreground/5"
+                    : "text-white/70 hover:text-white hover:bg-white/10"
+                )}
               >
                 {link.label}
               </button>
@@ -154,13 +163,18 @@ export function Navbar() {
                 <Button
                   variant="ghost"
                   onClick={() => navigate("/login")}
-                  className="text-foreground"
+                  className={cn("transition-colors duration-300", scrolled ? "text-foreground" : "text-white hover:bg-white/10")}
                 >
                   Sign in
                 </Button>
                 <Button
                   onClick={() => navigate("/signup")}
-                  className="bg-emerald-700 hover:bg-emerald-800 text-white gap-1.5 shadow-md shadow-emerald-700/20"
+                  className={cn(
+                    "gap-1.5 shadow-md transition-all duration-300",
+                    scrolled
+                      ? "bg-emerald-700 hover:bg-emerald-800 text-white shadow-emerald-700/20"
+                      : "bg-white text-emerald-800 hover:bg-white/90 shadow-black/20"
+                  )}
                 >
                   Protect Your Farm
                   <ArrowRight className="h-4 w-4" />

@@ -1,6 +1,5 @@
 // Domain types — mirror FarmClaim API DTOs
 
-export type UserRole = "Farmer" | "Admin";
 export type UserStatus =
   | "Active"
   | "Suspended"
@@ -340,10 +339,4 @@ export interface CreatePlanRequestDto {
   maxAreaInHectares?: number | null;
   policyDurationMonths: number;
   isActive: boolean;
-}
-
-export interface AuthState {
-  token: string | null;
-  refreshToken: string | null;
-  user: UserDto | null;
 }

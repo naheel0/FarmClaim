@@ -1,14 +1,78 @@
 "use client";
 
 import { useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
 import { useApp } from "@/lib/store";
 import { authApi } from "@/lib/api";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Loader2, AlertCircle, MailCheck, ArrowLeft } from "lucide-react";
+import { Loader2, AlertCircle, ChevronRight } from "lucide-react";
 import { toast } from "sonner";
 import { AuthShell } from "./LoginPage";
+
+const spring = { type: "spring" as const, stiffness: 300, damping: 25 };
+
+/* ─── Input Field (label above) ─── */
+function InputField({
+  id,
+  type = "text",
+  label,
+  placeholder,
+  value,
+  onChange,
+  required,
+  autoFocus,
+  className = "",
+}: {
+  id: string;
+  type?: string;
+  label: string;
+  placeholder?: string;
+  value: string;
+  onChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  required?: boolean;
+  autoFocus?: boolean;
+  className?: string;
+}) {
+  return (
+    <div className="space-y-1.5">
+      <label htmlFor={id} className="text-[13px] font-medium text-foreground/70">
+        {label}
+      </label>
+      <input
+        id={id}
+        type={type}
+        value={value}
+        onChange={onChange}
+        required={required}
+        autoFocus={autoFocus}
+        placeholder={placeholder}
+        className={`w-full h-11 px-4 rounded-xl bg-[#f0f5f1] border border-emerald-900/8 text-foreground text-sm placeholder:text-muted-foreground/50 outline-none transition-all duration-200 focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500/40 ${className}`}
+      />
+    </div>
+  );
+}
+
+/* ─── Animated Success Checkmark ─── */
+function SuccessCheck() {
+  return (
+    <motion.div
+      initial={{ scale: 0, opacity: 0 }}
+      animate={{ scale: 1, opacity: 1 }}
+      transition={{ type: "spring", stiffness: 200, damping: 15, delay: 0.1 }}
+      className="h-16 w-16 rounded-full bg-gradient-to-br from-emerald-500 to-emerald-600 grid place-items-center mx-auto mb-5 shadow-lg shadow-emerald-500/25"
+    >
+      <svg width="32" height="32" viewBox="0 0 36 36" fill="none">
+        <path
+          d="M9 18L15 24L27 12"
+          stroke="white"
+          strokeWidth="3"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className="check-draw"
+        />
+      </svg>
+    </motion.div>
+  );
+}
 
 export function ForgotPasswordPage() {
   const navigate = useApp((s) => s.navigate);
@@ -42,21 +106,32 @@ export function ForgotPasswordPage() {
         footerLink="/login"
         footerLabel="Sign in"
       >
-        <div className="text-center py-6">
-          <div className="h-16 w-16 rounded-full bg-emerald-100 grid place-items-center mx-auto mb-5">
-            <MailCheck className="h-8 w-8 text-emerald-700" />
-          </div>
-          <p className="text-muted-foreground">
+        <div className="text-center py-2">
+          <SuccessCheck />
+          <motion.p
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ ...spring, delay: 0.3 }}
+            className="text-muted-foreground text-sm leading-relaxed"
+          >
             We&apos;ve sent a password reset link to{" "}
             <span className="font-semibold text-foreground">{email}</span>.
             Click the link in the email to set a new password.
-          </p>
-          <Button
-            onClick={() => navigate("/reset-password")}
-            className="mt-6 bg-emerald-700 hover:bg-emerald-800 text-white"
+          </motion.p>
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ ...spring, delay: 0.45 }}
           >
-            I have my code — reset password
-          </Button>
+            <motion.button
+              onClick={() => navigate("/reset-password")}
+              whileTap={{ scale: 0.98 }}
+              className="mt-5 w-full h-11 rounded-xl bg-gradient-to-r from-emerald-600 via-emerald-500 to-emerald-600 text-white font-medium text-sm shadow-[0_2px_8px_oklch(0.4_0.12_155_/_0.25)] hover:shadow-[0_4px_16px_oklch(0.4_0.12_155_/_0.35)] transition-all duration-300 flex items-center justify-center gap-2"
+            >
+              I have my code
+              <ChevronRight className="h-4 w-4" />
+            </motion.button>
+          </motion.div>
         </div>
       </AuthShell>
     );
@@ -70,33 +145,54 @@ export function ForgotPasswordPage() {
       footerLink="/login"
       footerLabel="Sign in"
     >
-      <form onSubmit={onSubmit} className="space-y-5">
-        {error && (
-          <div className="flex items-start gap-2 p-3 rounded-lg bg-rose-50 text-rose-900 text-sm border border-rose-200">
-            <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
-            {error}
-          </div>
-        )}
-        <div className="space-y-2">
-          <Label htmlFor="email">Email address</Label>
-          <Input
+      <form onSubmit={onSubmit} className="space-y-4">
+        <AnimatePresence>
+          {error && (
+            <motion.div
+              initial={{ opacity: 0, y: -8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={spring}
+              className="flex items-start gap-2.5 p-3.5 rounded-xl bg-rose-50 text-rose-700 text-sm border border-rose-200"
+            >
+              <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+              {error}
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        <div className="stagger-fade" style={{ animationDelay: "0.3s" }}>
+          <InputField
             id="email"
             type="email"
+            label="Email address"
+            placeholder="Enter email address"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             required
-            placeholder="you@example.com"
             autoFocus
-            className="h-11"
           />
         </div>
-        <Button
-          type="submit"
-          disabled={loading}
-          className="w-full h-11 bg-emerald-700 hover:bg-emerald-800 text-white"
-        >
-          {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Send reset link"}
-        </Button>
+
+        <div className="stagger-fade pt-1" style={{ animationDelay: "0.38s" }}>
+          <motion.button
+            type="submit"
+            disabled={loading}
+            whileTap={{ scale: 0.98 }}
+            className="relative w-full h-11 rounded-xl bg-gradient-to-r from-emerald-600 via-emerald-500 to-emerald-600 text-white font-medium text-sm shadow-[0_2px_8px_oklch(0.4_0.12_155_/_0.25)] hover:shadow-[0_4px_16px_oklch(0.4_0.12_155_/_0.35)] transition-all duration-300 overflow-hidden disabled:opacity-70"
+          >
+            <span className={`flex items-center justify-center gap-2 ${loading ? "opacity-0" : ""}`}>
+              Send reset link
+              <ChevronRight className="h-4 w-4" />
+            </span>
+            {loading && (
+              <div className="absolute inset-0 flex items-center justify-center">
+                <Loader2 className="h-5 w-5 animate-spin" />
+                <div className="absolute inset-0 shimmer-btn" />
+              </div>
+            )}
+          </motion.button>
+        </div>
       </form>
     </AuthShell>
   );
@@ -108,6 +204,7 @@ export function ResetPasswordPage() {
   const [token, setToken] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
+  const [showPwd, setShowPwd] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -143,66 +240,89 @@ export function ResetPasswordPage() {
       footerLink="/forgot-password"
       footerLabel="Resend"
     >
-      <form onSubmit={onSubmit} className="space-y-4">
-        {error && (
-          <div className="flex items-start gap-2 p-3 rounded-lg bg-rose-50 text-rose-900 text-sm border border-rose-200">
-            <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
-            {error}
-          </div>
-        )}
-        <div className="space-y-2">
-          <Label htmlFor="email">Email address</Label>
-          <Input
+      <form onSubmit={onSubmit} className="space-y-3.5">
+        <AnimatePresence>
+          {error && (
+            <motion.div
+              initial={{ opacity: 0, y: -8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={spring}
+              className="flex items-start gap-2.5 p-3.5 rounded-xl bg-rose-50 text-rose-700 text-sm border border-rose-200"
+            >
+              <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+              {error}
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        <div className="stagger-fade" style={{ animationDelay: "0.3s" }}>
+          <InputField
             id="email"
             type="email"
+            label="Email address"
+            placeholder="Enter email address"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             required
-            className="h-11"
           />
         </div>
-        <div className="space-y-2">
-          <Label htmlFor="token">Reset code</Label>
-          <Input
+
+        <div className="stagger-fade" style={{ animationDelay: "0.38s" }}>
+          <InputField
             id="token"
+            label="Reset code"
+            placeholder="Enter reset code"
             value={token}
             onChange={(e) => setToken(e.target.value)}
             required
-            placeholder="6-digit code"
-            inputMode="numeric"
-            className="h-11 text-center text-lg tracking-widest font-mono"
+            className="text-center text-lg tracking-widest font-mono"
           />
         </div>
-        <div className="space-y-2">
-          <Label htmlFor="password">New password</Label>
-          <Input
+
+        <div className="stagger-fade" style={{ animationDelay: "0.46s" }}>
+          <InputField
             id="password"
-            type="password"
+            type={showPwd ? "text" : "password"}
+            label="New password"
+            placeholder="Enter new password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             required
-            minLength={6}
-            className="h-11"
           />
         </div>
-        <div className="space-y-2">
-          <Label htmlFor="confirm">Confirm new password</Label>
-          <Input
+
+        <div className="stagger-fade" style={{ animationDelay: "0.54s" }}>
+          <InputField
             id="confirm"
-            type="password"
+            type={showPwd ? "text" : "password"}
+            label="Confirm new password"
+            placeholder="Enter confirm password"
             value={confirm}
             onChange={(e) => setConfirm(e.target.value)}
             required
-            className="h-11"
           />
         </div>
-        <Button
-          type="submit"
-          disabled={loading}
-          className="w-full h-11 bg-emerald-700 hover:bg-emerald-800 text-white"
-        >
-          {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Reset password"}
-        </Button>
+
+        <div className="stagger-fade pt-1" style={{ animationDelay: "0.62s" }}>
+          <motion.button
+            type="submit"
+            disabled={loading}
+            whileTap={{ scale: 0.98 }}
+            className="relative w-full h-11 rounded-xl bg-gradient-to-r from-emerald-600 via-emerald-500 to-emerald-600 text-white font-medium text-sm shadow-[0_2px_8px_oklch(0.4_0.12_155_/_0.25)] hover:shadow-[0_4px_16px_oklch(0.4_0.12_155_/_0.35)] transition-all duration-300 overflow-hidden disabled:opacity-70"
+          >
+            <span className={`flex items-center justify-center gap-2 ${loading ? "opacity-0" : ""}`}>
+              Reset password
+              <ChevronRight className="h-4 w-4" />
+            </span>
+            {loading && (
+              <div className="absolute inset-0 flex items-center justify-center">
+                <Loader2 className="h-5 w-5 animate-spin" />
+                <div className="absolute inset-0 shimmer-btn" />
+              </div>
+            )}
+          </motion.button>
+        </div>
       </form>
     </AuthShell>
   );

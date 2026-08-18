@@ -110,9 +110,10 @@ export function MapPicker({
     mapRef.current = map;
 
     // Force a re-render once the container has been laid out
-    setTimeout(() => map.invalidateSize(), 50);
+    const invalidateTimer = setTimeout(() => map.invalidateSize(), 50);
 
     return () => {
+      clearTimeout(invalidateTimer);
       map.remove();
       mapRef.current = null;
       markerRef.current = null;

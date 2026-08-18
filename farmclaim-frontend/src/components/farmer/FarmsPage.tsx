@@ -134,7 +134,7 @@ export function FarmsPage() {
             <Card key={farm.id} className="overflow-hidden hover:shadow-lg transition-shadow group">
               <div className="relative h-32 bg-emerald-100 overflow-hidden">
                 <img
-                  src={`https://images.unsplash.com/photo-1500382017468-9049fed747ef?w=600&q=80&sat=-30`}
+                  src={`https://images.unsplash.com/photo-1574943320219-553eb213f72d?w=600&q=80&sat=-30`}
                   alt="Farm"
                   className="w-full h-full object-cover transition-transform group-hover:scale-105"
                 />

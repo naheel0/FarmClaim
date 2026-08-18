@@ -17,8 +17,6 @@ export interface AppNotification {
   read?: boolean;
 }
 
-let globalConnection: signalR.HubConnection | null = null;
-
 export function useNotifications() {
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [connected, setConnected] = useState(false);
@@ -65,7 +63,6 @@ export function useNotifications() {
       .start()
       .then(() => {
         setConnected(true);
-        globalConnection = connection;
         connectionRef.current = connection;
       })
       .catch(() => {
@@ -75,7 +72,6 @@ export function useNotifications() {
 
     return () => {
       connectionRef.current = null;
-      globalConnection = null;
       connection.stop().catch(() => {});
       setConnected(false);
     };

@@ -1283,7 +1283,7 @@ function AdminUsersPage() {
     }
   };
   useEffect(() => { load(true); }, [tab]);
-  useEffect(() => { load(); }, [search]);
+  useEffect(() => { load(); return () => { if (debounceRef.current) clearTimeout(debounceRef.current); }; }, [search]);
 
   const debounceRefFarmers = useRef<ReturnType<typeof setTimeout>>(null);
 
@@ -1303,6 +1303,7 @@ function AdminUsersPage() {
       setFarmersPage(1);
       loadFarmers(1, search);
     }, 400);
+    return () => { if (debounceRefFarmers.current) clearTimeout(debounceRefFarmers.current); };
   }, [search]);
 
   const loadFarmerDetail = async (id: string) => {
