@@ -34,7 +34,6 @@ builder.WebHost.UseSentry(o =>
     o.TracesSampleRate = 0.1;
     o.SendDefaultPii = true;
     o.AttachStacktrace = true;
-    o.Debug = true;
 });
 
 // ============================================
