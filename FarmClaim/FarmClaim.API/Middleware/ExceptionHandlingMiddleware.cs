@@ -31,6 +31,7 @@ namespace FarmClaim.API.Middleware
             catch (Exception ex)
             {
                 stopwatch.Stop();
+                SentrySdk.CaptureException(ex);
                 await HandleExceptionAsync(context, ex, stopwatch.ElapsedMilliseconds);
             }
         }
