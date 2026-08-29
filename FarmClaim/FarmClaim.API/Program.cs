@@ -432,7 +432,10 @@ else
 }
 
 app.UseExceptionHandling();
-app.UseHttpsRedirection();
+if (app.Environment.IsDevelopment())
+{
+    app.UseHttpsRedirection();
+}
 app.UseRouting();
 app.UseCookiePolicy();
 app.UseCors("AllowFrontend");

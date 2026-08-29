@@ -19,8 +19,7 @@ USER appuser
 
 COPY --from=build /app/publish .
 
-EXPOSE 5161
-HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
-  CMD curl -f http://localhost:5161/api/v1/health || exit 1
+ENV ASPNETCORE_URLS=http://0.0.0.0:8080
+EXPOSE 8080
 
 ENTRYPOINT ["dotnet", "FarmClaim.API.dll"]

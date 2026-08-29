@@ -8,7 +8,7 @@ on:
 env:
   AZURE_RESOURCE_GROUP: farmclaim
   REGISTRY: ghcr.io
-  BACKEND_API_URL: https://backend.lemonflower-b6ff575f.centralindia.azurecontainerapps.io
+  BACKEND_API_URL: https://api.farmclaim.naheel.me
 
 jobs:
   deploy-backend:
@@ -55,7 +55,7 @@ jobs:
       - name: Health check
         run: |
           sleep 30
-          curl -f https://backend.lemonflower-b6ff575f.centralindia.azurecontainerapps.io/api/v1/health || exit 1
+          curl -f https://api.farmclaim.naheel.me/api/v1/health || exit 1
 
   deploy-frontend:
     runs-on: ubuntu-latest
