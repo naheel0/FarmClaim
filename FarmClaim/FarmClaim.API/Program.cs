@@ -34,13 +34,6 @@ builder.WebHost.UseSentry(o =>
     o.TracesSampleRate = 0.1;
     o.SendDefaultPii = true;
     o.AttachStacktrace = true;
-    o.ReportAssembliesMode = Sentry.DefaultReportAssembliesMode.None;
-    o.SetBeforeSend((@event, hint) =>
-    {
-        if (@event.Exception is System.Threading.Tasks.TaskCanceledException)
-            return null;
-        return @event;
-    });
 });
 
 // ============================================
@@ -454,7 +447,6 @@ else
     app.UseHsts();
 }
 
-app.UseSentry();
 app.UseExceptionHandling();
 if (app.Environment.IsDevelopment())
 {
