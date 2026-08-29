@@ -142,5 +142,19 @@ namespace FarmClaim.API.Controllers
                 });
             }
         }
+
+        // ============================================
+        // SENTRY TEST — Deliberately throw to verify Sentry captures errors
+        // GET /api/v1/health/test-sentry
+        // Use for: One-time verification that Sentry SDK is working
+        // ============================================
+        [HttpGet("test-sentry")]
+        [AllowAnonymous]
+        public IActionResult TestSentry()
+        {
+            throw new InvalidOperationException(
+                "Sentry test: This is a deliberate exception to verify error monitoring is working. " +
+                $"Timestamp: {DateTime.UtcNow:O}");
+        }
     }
 }

@@ -453,6 +453,7 @@ if (app.Environment.IsDevelopment())
     app.UseHttpsRedirection();
 }
 app.UseRouting();
+app.UseSentryTracing();
 app.UseCookiePolicy();
 app.UseCors("AllowFrontend");
 app.UseAuthentication();
