@@ -84,6 +84,7 @@ jobs:
           build-args: |
             NEXT_PUBLIC_API_BASE_URL=${{ env.BACKEND_API_URL }}
             NEXT_PUBLIC_API_URL=${{ env.BACKEND_API_URL }}
+            NEXT_PUBLIC_SENTRY_DSN=${{ secrets.SENTRY_DSN }}
           tags: |
             ${{ env.REGISTRY }}/naheel0/farmclaim-frontend:${{ github.sha }}
             ${{ env.REGISTRY }}/naheel0/farmclaim-frontend:latest

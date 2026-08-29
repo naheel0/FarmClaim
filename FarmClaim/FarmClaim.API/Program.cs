@@ -24,6 +24,26 @@ using System.Threading.RateLimiting;
 var builder = WebApplication.CreateBuilder(args);
 
 // ============================================
+// SENTRY (error monitoring)
+// ============================================
+builder.WebHost.UseSentry(o =>
+{
+    o.Dsn = Environment.GetEnvironmentVariable("SENTRY_DSN")
+            ?? "https://396011fce8217d99dee96b940f472118@o4511976125825025.ingest.de.sentry.io/4511993439649872";
+    o.Environment = builder.Environment.EnvironmentName;
+    o.TracesSampleRate = 0.1;
+    o.SendDefaultPii = true;
+    o.AttachStacktrace = true;
+    o.ReportAssembliesMode = Sentry.DefaultReportAssembliesMode.None;
+    o.SetBeforeSend((@event, hint) =>
+    {
+        if (@event.Exception is System.Threading.Tasks.TaskCanceledException)
+            return null;
+        return @event;
+    });
+});
+
+// ============================================
 // DATABASE (with Audit Interceptor)
 // ============================================
 builder.Services.AddDbContext<ApplicationDbContext>((sp, options) =>
@@ -434,6 +454,7 @@ else
     app.UseHsts();
 }
 
+app.UseSentry();
 app.UseExceptionHandling();
 if (app.Environment.IsDevelopment())
 {
