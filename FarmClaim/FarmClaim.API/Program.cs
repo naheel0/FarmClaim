@@ -397,20 +397,23 @@ var app = builder.Build();
 // ============================================
 // STARTUP VERIFICATION
 // ============================================
-var emailServiceType = app.Services.GetRequiredService<FarmClaim.Application.Common.Interfaces.IEmailService>().GetType().Name;
-var elasticApiKey = Environment.GetEnvironmentVariable("ELASTIC_EMAIL_API_KEY");
-var emailSettings = app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<FarmClaim.Infrastructure.Configuration.EmailSettings>>().Value;
-Console.WriteLine($"[STARTUP] IEmailService => {emailServiceType}");
-Console.WriteLine($"[STARTUP] ELASTIC_EMAIL_API_KEY => {(string.IsNullOrEmpty(elasticApiKey) ? "NOT SET" : "SET (length=" + elasticApiKey.Length + ")")}");
-Console.WriteLine($"[STARTUP] DummyMode => {emailSettings.DummyMode}");
-
-// M13 FIX: Fail startup in production if API key is missing — app starts but emails silently fail
-if (!emailSettings.DummyMode && app.Environment.IsProduction()
-    && (string.IsNullOrEmpty(elasticApiKey) || elasticApiKey == "your-elastic-email-api-key-here"))
+using (var scope = app.Services.CreateScope())
 {
-    throw new InvalidOperationException(
-        "ElasticEmail API key is not configured in Production. " +
-        "Set the ELASTIC_EMAIL_API_KEY environment variable.");
+    var emailServiceType = scope.ServiceProvider.GetRequiredService<FarmClaim.Application.Common.Interfaces.IEmailService>().GetType().Name;
+    var elasticApiKey = Environment.GetEnvironmentVariable("ELASTIC_EMAIL_API_KEY");
+    var emailSettings = scope.ServiceProvider.GetRequiredService<Microsoft.Extensions.Options.IOptions<FarmClaim.Infrastructure.Configuration.EmailSettings>>().Value;
+    Console.WriteLine($"[STARTUP] IEmailService => {emailServiceType}");
+    Console.WriteLine($"[STARTUP] ELASTIC_EMAIL_API_KEY => {(string.IsNullOrEmpty(elasticApiKey) ? "NOT SET" : "SET (length=" + elasticApiKey.Length + ")")}");
+    Console.WriteLine($"[STARTUP] DummyMode => {emailSettings.DummyMode}");
+
+    // M13 FIX: Fail startup in production if API key is missing — app starts but emails silently fail
+    if (!emailSettings.DummyMode && app.Environment.IsProduction()
+        && (string.IsNullOrEmpty(elasticApiKey) || elasticApiKey == "your-elastic-email-api-key-here"))
+    {
+        throw new InvalidOperationException(
+            "ElasticEmail API key is not configured in Production. " +
+            "Set the ELASTIC_EMAIL_API_KEY environment variable.");
+    }
 }
 
 // ============================================

@@ -153,9 +153,6 @@ export default function Aurora(props: AuroraProps) {
     window.addEventListener("resize", resize);
 
     const geometry = new Triangle(gl);
-    if (geometry.attributes.uv) {
-      delete geometry.attributes.uv;
-    }
 
     const colorStopsArray = colorStops.map((hex) => {
       const c = new Color(hex);
@@ -178,7 +175,9 @@ export default function Aurora(props: AuroraProps) {
     ctn.appendChild(gl.canvas);
 
     let animateId = 0;
+    let mounted = true;
     const update = (t: number) => {
+      if (!mounted) return;
       animateId = requestAnimationFrame(update);
       const { time = t * 0.01, speed = 1.0 } = propsRef.current;
       if (program) {
@@ -190,7 +189,11 @@ export default function Aurora(props: AuroraProps) {
           const c = new Color(hex);
           return [c.r, c.g, c.b];
         });
-        renderer.render({ scene: mesh });
+        try {
+          renderer.render({ scene: mesh });
+        } catch (e) {
+          // OGL internal attribute iteration error - ignore
+        }
       }
     };
     animateId = requestAnimationFrame(update);
@@ -198,6 +201,7 @@ export default function Aurora(props: AuroraProps) {
     resize();
 
     return () => {
+      mounted = false;
       cancelAnimationFrame(animateId);
       window.removeEventListener("resize", resize);
       if (ctn && gl.canvas.parentNode === ctn) {

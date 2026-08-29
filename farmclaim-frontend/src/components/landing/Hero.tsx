@@ -4,7 +4,7 @@ import { useRef, useEffect } from "react";
 import { motion } from "framer-motion";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { ArrowRight, ChevronDown, Leaf } from "lucide-react";
+import { ArrowRight, Leaf } from "lucide-react";
 import { useApp } from "@/lib/store";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -12,9 +12,6 @@ import { Badge } from "@/components/ui/badge";
 if (typeof window !== "undefined") {
   gsap.registerPlugin(ScrollTrigger);
 }
-
-const HERO_IMG =
-  "https://images.unsplash.com/photo-1530507629858-e4977d30e9e0?auto=format&fit=crop&w=2000&q=80";
 
 export function Hero() {
   const navigate = useApp((s) => s.navigate);
@@ -25,10 +22,10 @@ export function Hero() {
   const subtextRef = useRef<HTMLParagraphElement>(null);
   const ctaRef = useRef<HTMLDivElement>(null);
   const badgeRef = useRef<HTMLDivElement>(null);
+  const trustRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const ctx = gsap.context(() => {
-      // Parallax: background image
       gsap.to(bgRef.current, {
         y: 300,
         scale: 1.2,
@@ -41,7 +38,6 @@ export function Hero() {
         },
       });
 
-      // Fade out background at 70% scroll
       gsap.to(bgRef.current, {
         opacity: 0,
         ease: "none",
@@ -53,7 +49,6 @@ export function Hero() {
         },
       });
 
-      // Fade out + move up content at 50% scroll
       gsap.to(contentRef.current, {
         opacity: 0,
         y: -100,
@@ -66,7 +61,6 @@ export function Hero() {
         },
       });
 
-      // Badge animation
       gsap.from(badgeRef.current, {
         opacity: 0,
         y: 20,
@@ -75,7 +69,6 @@ export function Hero() {
         ease: "power3.out",
       });
 
-      // Heading split animation
       if (headingRef.current) {
         const text = headingRef.current.textContent || "";
         headingRef.current.innerHTML = "";
@@ -101,7 +94,6 @@ export function Hero() {
         });
       }
 
-      // Subtext animation
       gsap.from(subtextRef.current, {
         opacity: 0,
         y: 30,
@@ -110,12 +102,19 @@ export function Hero() {
         ease: "power3.out",
       });
 
-      // CTA animation
       gsap.from(ctaRef.current, {
         opacity: 0,
         y: 30,
         duration: 1,
         delay: 1.2,
+        ease: "power3.out",
+      });
+
+      gsap.from(trustRef.current, {
+        opacity: 0,
+        y: 20,
+        duration: 0.8,
+        delay: 1.4,
         ease: "power3.out",
       });
     }, sectionRef);
@@ -126,7 +125,7 @@ export function Hero() {
   return (
     <section
       ref={sectionRef}
-      className="relative min-h-[100dvh] flex items-center pt-36 pb-20 overflow-hidden"
+      className="relative min-h-[100dvh] flex items-center pt-24 pb-20 overflow-hidden"
     >
       {/* Background image with parallax */}
       <div
@@ -135,16 +134,16 @@ export function Hero() {
         style={{ willChange: "transform, opacity" }}
       >
         <img
-          src={HERO_IMG}
-          alt="Indian farmer standing in a green field at sunset"
-          className="w-full h-full object-cover"
+          src="/hero-image.png"
+          alt="Indian farmer standing in a green paddy field at sunset"
+          className="absolute inset-0 w-full h-full object-cover"
         />
-        <div className="absolute inset-0 bg-gradient-to-b from-emerald-950/60 via-emerald-950/40 to-background" />
-        <div className="absolute inset-0 bg-gradient-to-r from-emerald-950/70 via-transparent to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-r from-emerald-950/85 via-emerald-950/50 to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-background" />
       </div>
 
-      {/* Grain overlay for texture */}
-      <div className="absolute inset-0 z-[1] pointer-events-none grain-overlay" />
+      {/* Grain overlay */}
+      <div className="absolute inset-0 z-[1] pointer-events-none hero-grain" />
 
       <div
         ref={contentRef}
@@ -159,14 +158,14 @@ export function Hero() {
               className="mb-8 bg-white/10 backdrop-blur-md border-white/20 text-white gap-2 px-4 py-2"
             >
               <span className="h-2 w-2 rounded-full bg-emerald-400 pulse-ring" />
-              Trusted by farmers across 6 states
+              AI-powered crop insurance
             </Badge>
           </div>
 
           {/* Heading */}
           <h1
             ref={headingRef}
-            className="font-serif text-5xl sm:text-6xl lg:text-8xl font-semibold text-white leading-[1.05] tracking-tight text-balance"
+            className="font-sans text-5xl sm:text-6xl lg:text-[5.5rem] font-semibold text-white leading-[1.05] tracking-tight text-balance"
           >
             From Seed to Safety Net
           </h1>
@@ -182,29 +181,40 @@ export function Hero() {
 
           {/* CTAs */}
           <div ref={ctaRef} className="mt-10 flex flex-col sm:flex-row gap-4">
-            <Button
-              size="lg"
-              onClick={() => navigate("/signup")}
-              className="bg-emerald-600 hover:bg-emerald-500 text-white text-base h-14 px-8 shadow-xl shadow-emerald-900/40 gap-2 group"
+            <motion.div
+              whileHover={{ scale: 1.02 }}
+              whileTap={{ scale: 0.98 }}
+              transition={{ type: "spring", stiffness: 400, damping: 17 }}
             >
-              Protect your farm
-              <ArrowRight className="h-5 w-5 transition-transform group-hover:translate-x-1" />
-            </Button>
-            <Button
-              size="lg"
-              variant="outline"
-              onClick={() => navigate("/login")}
-              className="bg-white/10 backdrop-blur-md text-white border-white/30 hover:bg-white/20 hover:text-white text-base h-14 px-8"
+              <Button
+                size="lg"
+                onClick={() => navigate("/signup")}
+                className="bg-emerald-600 hover:bg-emerald-500 text-white text-base h-14 px-8 shadow-xl shadow-emerald-900/40 gap-2 group relative overflow-hidden"
+              >
+                <span className="relative z-10">Protect your farm</span>
+                <ArrowRight className="h-5 w-5 relative z-10 transition-transform group-hover:translate-x-1" />
+                <div className="absolute inset-0 bg-gradient-to-r from-emerald-600 via-emerald-500 to-emerald-600 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
+              </Button>
+            </motion.div>
+            <motion.div
+              whileHover={{ scale: 1.02 }}
+              whileTap={{ scale: 0.98 }}
+              transition={{ type: "spring", stiffness: 400, damping: 17 }}
             >
-              Sign in
-            </Button>
+              <Button
+                size="lg"
+                variant="outline"
+                onClick={() => navigate("/login")}
+                className="bg-white/10 backdrop-blur-md text-white border-white/30 hover:bg-white/20 hover:text-white text-base h-14 px-8"
+              >
+                Sign in
+              </Button>
+            </motion.div>
           </div>
 
           {/* Trust indicators */}
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.7, delay: 1.4 }}
+          <div
+            ref={trustRef}
             className="mt-12 flex flex-wrap items-center gap-6 text-white/70 text-sm"
           >
             <div className="flex items-center gap-2">
@@ -219,20 +229,8 @@ export function Hero() {
               <Leaf className="h-4 w-4 text-emerald-300" />
               Cancel anytime
             </div>
-          </motion.div>
+          </div>
         </div>
-      </div>
-
-      {/* Scroll indicator */}
-      <div className="absolute bottom-10 left-1/2 -translate-x-1/2 z-10">
-        <motion.div
-          animate={{ y: [0, 12, 0] }}
-          transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
-          className="flex flex-col items-center gap-2 text-white/50"
-        >
-          <span className="text-xs uppercase tracking-widest">Scroll to explore</span>
-          <ChevronDown className="h-5 w-5" />
-        </motion.div>
       </div>
     </section>
   );

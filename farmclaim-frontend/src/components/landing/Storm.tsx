@@ -69,7 +69,7 @@ export function Storm() {
   return (
     <section
       ref={sectionRef}
-      className="relative min-h-[80vh] flex items-center overflow-hidden bg-gradient-to-b from-emerald-950 via-slate-900 to-emerald-950 -mt-24 pt-32"
+      className="relative min-h-[80vh] flex items-center overflow-hidden bg-gradient-to-b from-emerald-950 via-slate-900 to-emerald-950 -mt-24 pt-32 pb-32"
     >
       {/* Background storm image */}
       <div className="absolute inset-0 z-0">
