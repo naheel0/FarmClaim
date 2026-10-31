@@ -1,10 +1,9 @@
 import { create } from "zustand";
 import type { UserDto } from "./types";
 import {
-  getToken,
   getStoredUser,
   setStoredUser,
-  setToken,
+  setSession,
   isTokenExpired,
 } from "./api";
 
@@ -52,7 +51,9 @@ interface AppState {
   navigate: (path: string) => void;
   user: UserDto | null;
   setUser: (u: UserDto | null) => void;
-  login: (token: string, user: UserDto) => void;
+  // ponytail: no token argument - the access token is an httpOnly cookie now, all the
+  // store tracks is how long it is good for.
+  login: (expiresInSeconds: number, user: UserDto) => void;
   logout: () => void;
   initialized: boolean;
   init: () => void;
@@ -75,13 +76,13 @@ export const useApp = create<AppState>((set, get) => ({
     setStoredUser(u);
     set({ user: u });
   },
-  login: (token, user) => {
-    setToken(token);
+  login: (expiresInSeconds, user) => {
+    setSession(expiresInSeconds);
     setStoredUser(user);
     set({ user });
   },
   logout: () => {
-    setToken(null);
+    setSession(null);
     setStoredUser(null);
     set({ user: null });
     if (typeof window !== "undefined") {
@@ -110,8 +111,8 @@ export const useApp = create<AppState>((set, get) => ({
     // H6 FIX: Listen for cross-tab storage changes.
     // When user logs out in Tab A, Tab B immediately syncs.
     _storageHandler = (e: StorageEvent) => {
-      if (e.key === "farmclaim.token" && e.newValue === null) {
-        // Token removed in another tab — sync logout
+      if (e.key === "farmclaim.expiry" && e.newValue === null) {
+        // Session cleared in another tab — sync logout
         set({ user: null });
         if (typeof window !== "undefined") {
           window.location.replace(window.location.pathname + "#/");
@@ -126,18 +127,17 @@ export const useApp = create<AppState>((set, get) => ({
     window.addEventListener("storage", _storageHandler);
 
     const user = getStoredUser();
-    const token = getToken();
     const expired = isTokenExpired();
 
-    // H5 FIX: Purge stale token from localStorage if expired
-    if (token && expired) {
-      setToken(null);
+    // H5 FIX: Purge stale session from localStorage if expired
+    if (expired) {
+      setSession(null);
       setStoredUser(null);
     }
 
     set({
       route: parseHash(),
-      user: token && !expired ? user : null,
+      user: !expired && user ? user : null,
       initialized: true,
     });
   },

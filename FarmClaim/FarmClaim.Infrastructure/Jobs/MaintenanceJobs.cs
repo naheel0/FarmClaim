@@ -351,6 +351,35 @@ namespace FarmClaim.Infrastructure.Jobs
             await _context.SaveChangesAsync();
             _logger.LogInformation("[Maintenance] Cancelled {Count} policies with overdue installments", policiesToCancel.Count);
         }
+
+        // ============================================
+        // JOB 6: AUDIT LOG RETENTION
+        // Runs daily at 5:00 AM
+        // ============================================
+        [Hangfire.AutomaticRetry(Attempts = 3, DelaysInSeconds = new[] { 60, 300, 900 })]
+        public async Task PurgeOldAuditLogsAsync()
+        {
+            // ponytail: 180 days unless AuditLogRetentionDays is set. Audit rows store
+            // nvarchar(max) old/new value snapshots, so this is the fastest-growing table,
+            // and GetAuditLogs greps four of its columns with LIKE '%term%' - every extra
+            // month kept is a permanent cost on the slowest query in the app.
+            var retentionDays = int.TryParse(_configuration["AuditLogRetentionDays"], out var configured)
+                && configured > 0 ? configured : 180;
+            var cutoff = DateTime.UtcNow.AddDays(-retentionDays);
+
+            // ExecuteDeleteAsync sends a single DELETE and never pulls the nvarchar(max)
+            // blobs into memory (the usual RemoveRange approach would).
+            var deleted = await _context.AuditLogs
+                .Where(a => a.Timestamp < cutoff)
+                .ExecuteDeleteAsync();
+
+            if (deleted > 0)
+            {
+                _logger.LogInformation(
+                    "[Maintenance] Purged {Count} audit logs older than {Days} days",
+                    deleted, retentionDays);
+            }
+        }
     }
 
     // ============================================

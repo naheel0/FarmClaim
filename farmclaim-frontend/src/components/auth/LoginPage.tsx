@@ -312,7 +312,7 @@ export function LoginPage() {
     setNeedsVerification(false);
     try {
       const res = await authApi.login({ email, password });
-      login(res.token, res.user);
+      login(res.expiresIn, res.user);
       toast.success(`Welcome back, ${res.user.firstName}!`);
       navigate(res.user.role === "Admin" ? "/admin" : "/dashboard");
     } catch (err) {

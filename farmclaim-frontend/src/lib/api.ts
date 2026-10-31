@@ -21,17 +21,20 @@ import type {
 
 export const API_BASE = (typeof process !== "undefined" && process.env.NEXT_PUBLIC_API_BASE_URL) || "https://localhost:7251";
 
-const TOKEN_KEY = "farmclaim.token";
 const USER_KEY = "farmclaim.user";
 
-export function getToken(): string | null {
-  if (typeof window === "undefined") return null;
-  return localStorage.getItem(TOKEN_KEY);
-}
-export function setToken(t: string | null) {
+// ponytail: the access token now lives in an httpOnly cookie the browser attaches to
+// every request on its own - JS never sees it, so XSS can't exfiltrate it. All that
+// stays in localStorage is *when* it expires, which is not a secret.
+const EXPIRY_KEY = "farmclaim.expiry";
+
+// One-time migration: purge the access token written by the old localStorage auth.
+if (typeof window !== "undefined") localStorage.removeItem("farmclaim.token");
+
+export function setSession(expiresInSeconds: number | null) {
   if (typeof window === "undefined") return;
-  if (t) localStorage.setItem(TOKEN_KEY, t);
-  else localStorage.removeItem(TOKEN_KEY);
+  if (expiresInSeconds) localStorage.setItem(EXPIRY_KEY, String(Date.now() + expiresInSeconds * 1000));
+  else localStorage.removeItem(EXPIRY_KEY);
 }
 export function getStoredUser(): UserDto | null {
   if (typeof window === "undefined") return null;
@@ -49,20 +52,12 @@ export function setStoredUser(u: UserDto | null) {
   else localStorage.removeItem(USER_KEY);
 }
 
-function getTokenExpiry(token: string): number | null {
-  try {
-    const payload = JSON.parse(atob(token.split(".")[1]));
-    return payload.exp ? payload.exp * 1000 : null;
-  } catch {
-    return null;
-  }
-}
-
 export function isTokenExpired(): boolean {
-  const token = getToken();
-  if (!token) return true;
-  const expiry = getTokenExpiry(token);
-  if (!expiry) return true;   // treat un-parseable tokens as expired
+  if (typeof window === "undefined") return true;
+  const raw = localStorage.getItem(EXPIRY_KEY);
+  if (!raw) return true;
+  const expiry = Number(raw);
+  if (!Number.isFinite(expiry)) return true;   // treat un-parseable values as expired
   return Date.now() >= expiry - 60000;
 }
 
@@ -75,17 +70,19 @@ class ApiError extends Error {
 }
 
 let isRefreshing = false;
-let refreshPromise: Promise<string> | null = null;
+let refreshPromise: Promise<void> | null = null;
 
 function clearAuth() {
-  setToken(null);
+  setSession(null);
   setStoredUser(null);
   if (typeof window !== "undefined") {
     window.location.hash = "/login";
   }
 }
 
-async function doRefresh(): Promise<string> {
+// ponytail: no token in the body - the new access token arrives as an httpOnly cookie
+// and setSession only records its expiry.
+async function doRefresh(): Promise<void> {
   const res = await fetch(`${API_BASE}/api/v1/Auth/refresh`, {
     method: "POST",
     credentials: "include",
@@ -93,13 +90,11 @@ async function doRefresh(): Promise<string> {
   });
   if (!res.ok) throw new Error("Refresh failed");
   const data = await res.json();
-  setToken(data.accessToken);
+  setSession(data.expiresIn);
   setStoredUser(data.user);
-  return data.accessToken;
 }
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const token = getToken();
   const headers: Record<string, string> = {
     ...(options.headers as Record<string, string>),
   };
@@ -107,11 +102,11 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   if (options.body && method !== "GET") {
     headers["Content-Type"] = "application/json";
   }
-  if (token) headers["Authorization"] = `Bearer ${token}`;
 
   const doFetch = async (): Promise<Response> => {
     try {
-      return await fetch(`${API_BASE}${path}`, { ...options, headers });
+      // credentials: "include" is what sends the httpOnly auth cookie cross-origin.
+      return await fetch(`${API_BASE}${path}`, { ...options, headers, credentials: "include" });
     } catch {
       throw new ApiError(
         "Unable to reach the server. Check your internet connection and try again.",
@@ -128,9 +123,8 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
         isRefreshing = true;
         refreshPromise = doRefresh();
       }
-      const newToken = await refreshPromise;
-      headers["Authorization"] = `Bearer ${newToken}`;
-      res = await doFetch();
+      await refreshPromise;
+      res = await doFetch();   // cookie now carries the rotated access token
     } catch {
       clearAuth();
       throw new ApiError("Session expired. Please sign in.", 401);
@@ -200,10 +194,10 @@ export const authApi = {
       { method: "POST", body: JSON.stringify({ email }) }
     ),
   login: (dto: LoginRequestDto) =>
-    request<{ accessToken: string; expiresIn: number; user: UserDto }>(
+    request<{ expiresIn: number; user: UserDto }>(
       "/api/v1/Auth/login",
       { method: "POST", body: JSON.stringify(dto) }
-    ).then((res) => ({ token: res.accessToken, expiresIn: res.expiresIn, user: res.user })),
+    ),
   logout: () =>
     request<void>("/api/v1/Auth/logout", { method: "POST" }),
   forgotPassword: (email: string) =>
@@ -364,12 +358,11 @@ export const claimsApi = {
   delete: (id: string) =>
     request<void>(`/api/v1/Claims/${id}`, { method: "DELETE" }),
   uploadImage: (claimId: string, file: File) => {
-    const token = getToken();
     const formData = new FormData();
     formData.append("images", file);
     return fetch(`${API_BASE}/api/v1/Claims/${claimId}/images`, {
       method: "POST",
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      credentials: "include",   // auth rides on the httpOnly cookie
       body: formData,
     }).then(async (res) => {
       if (!res.ok) {
@@ -381,14 +374,13 @@ export const claimsApi = {
     });
   },
   uploadImages: (claimId: string, files: File[]) => {
-    const token = getToken();
     const formData = new FormData();
     for (const file of files) {
       formData.append("images", file);
     }
     return fetch(`${API_BASE}/api/v1/Claims/${claimId}/images`, {
       method: "POST",
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      credentials: "include",   // auth rides on the httpOnly cookie
       body: formData,
     }).then(async (res) => {
       if (!res.ok) {

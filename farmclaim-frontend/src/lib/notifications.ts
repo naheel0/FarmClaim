@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import * as signalR from "@microsoft/signalr";
-import { getToken, API_BASE } from "./api";
+import { API_BASE } from "./api";
 import { useApp } from "./store";
 
 export interface AppNotification {
@@ -34,8 +34,15 @@ export function useNotifications() {
       .withUrl(`${API_BASE}/hubs/notifications`, {
         // FC3: fresh token on every SignalR reconnect attempt — prevents
         // stale reconnections after logout/login as different user
-        accessTokenFactory: () => getToken() ?? "",
-        transport: signalR.HttpTransportType.LongPolling,
+        // ponytail: auth is an httpOnly cookie, so SignalR cannot put it in an
+        // Authorization header. withCredentials makes the browser attach the cookie to
+        // the negotiate call, the WebSocket handshake and any SSE/long-poll fallback.
+        withCredentials: true,
+        // ponytail: was HttpTransportType.LongPolling, forced. LongPolling keeps an HTTP
+        // request in flight permanently, which (a) counts against the 2M free requests/mo
+        // and (b) marks the replica "active" for billing so it can never scale to zero.
+        // Leaving the transport unset lets SignalR negotiate WebSockets (one upgrade) and
+        // fall back to SSE/LongPolling automatically if WebSockets is blocked.
         skipNegotiation: false,
       })
       .withAutomaticReconnect({

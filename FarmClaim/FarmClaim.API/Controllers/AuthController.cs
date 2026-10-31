@@ -145,10 +145,12 @@ namespace FarmClaim.API.Controllers
             {
                 var result = await _mediator.Send(new LoginCommand(request));
                 SetRefreshTokenCookie(result.RefreshToken, 7);
+                SetAccessTokenCookie(result.AccessToken, result.ExpiresIn);
 
+                // ponytail: no AccessToken in the body. It is now an httpOnly cookie, so
+                // returning it here would hand the same token straight back to any XSS.
                 return Ok(new
                 {
-                    AccessToken = result.AccessToken,
                     ExpiresIn = result.ExpiresIn,
                     User = result.User,
                     Message = "Login successful."
@@ -185,16 +187,18 @@ namespace FarmClaim.API.Controllers
                 return Unauthorized(new { error = "No refresh token cookie found." });
             }
 
-            var accessToken = Request.Headers["Authorization"].FirstOrDefault()?.Replace("Bearer ", "") ?? "";
+            var accessToken = Request.Cookies["accessToken"]
+                ?? Request.Headers["Authorization"].FirstOrDefault()?.Replace("Bearer ", "")
+                ?? "";
 
             try
             {
                 var result = await _mediator.Send(new RefreshTokenCommand(accessToken, refreshToken));
                 SetRefreshTokenCookie(result.RefreshToken, 7);
+                SetAccessTokenCookie(result.AccessToken, result.ExpiresIn);
 
                 return Ok(new
                 {
-                    AccessToken = result.AccessToken,
                     ExpiresIn = result.ExpiresIn,
                     User = result.User
                 });
@@ -227,6 +231,7 @@ namespace FarmClaim.API.Controllers
             }
 
             DeleteRefreshTokenCookie();
+            DeleteAccessTokenCookie();
 
             return Ok(new { Message = "Logged out successfully." });
         }
@@ -362,6 +367,34 @@ namespace FarmClaim.API.Controllers
         // ============================================
         // PRIVATE HELPERS
         // ============================================
+        // ponytail: access token is httpOnly + Secure like the refresh token, but with a
+        // seconds-based lifetime matching the JWT itself. Path must be "/" - this cookie
+        // authorises every endpoint, not just /Auth.
+        private void SetAccessTokenCookie(string token, int expiresInSeconds)
+        {
+            Response.Cookies.Append("accessToken", token, new CookieOptions
+            {
+                HttpOnly = true,
+                Secure = true,
+                SameSite = SameSiteMode.Lax,
+                Path = "/",
+                Expires = DateTime.UtcNow.AddSeconds(expiresInSeconds),
+                IsEssential = true
+            });
+        }
+
+        private void DeleteAccessTokenCookie()
+        {
+            Response.Cookies.Append("accessToken", "", new CookieOptions
+            {
+                HttpOnly = true,
+                Secure = true,
+                SameSite = SameSiteMode.Lax,
+                Path = "/",
+                Expires = DateTime.UtcNow.AddDays(-1)
+            });
+        }
+
         private void SetRefreshTokenCookie(string token, int expiresInDays)
         {
             Response.Cookies.Append("refreshToken", token, new CookieOptions

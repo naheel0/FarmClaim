@@ -1,16 +1,24 @@
 "use client";
 
 import { Component, type ReactNode, useEffect } from "react";
+import dynamic from "next/dynamic";
 import { useApp } from "@/lib/store";
-import { LandingPage } from "@/components/landing/LandingPage";
-import { LoginPage } from "@/components/auth/LoginPage";
-import { SignupPage } from "@/components/auth/SignupPage";
-import { ForgotPasswordPage, ResetPasswordPage } from "@/components/auth/ForgotPasswordPage";
-import { VerifyEmailPage } from "@/components/auth/VerifyEmailPage";
-import { FarmerDashboard } from "@/components/farmer/FarmerDashboard";
-import { AdminDashboard } from "@/components/admin/AdminDashboard";
 import { Button } from "@/components/ui/button";
 import { Leaf } from "lucide-react";
+
+// Route-level code splitting. Hash routing means every page renders from this file, so
+// static imports pulled the entire app into one bundle: a first-time visitor looking at
+// the landing page also downloaded the 1200-line admin dashboard, Leaflet, and every
+// auth screen. Measured 1.1 MB in the largest chunk before this. ssr:false is safe
+// because this is a client-only SPA.
+const LandingPage = dynamic(() => import("@/components/landing/LandingPage").then((m) => ({ default: m.LandingPage })), { ssr: false });
+const LoginPage = dynamic(() => import("@/components/auth/LoginPage").then((m) => ({ default: m.LoginPage })), { ssr: false });
+const SignupPage = dynamic(() => import("@/components/auth/SignupPage").then((m) => ({ default: m.SignupPage })), { ssr: false });
+const ForgotPasswordPage = dynamic(() => import("@/components/auth/ForgotPasswordPage").then((m) => ({ default: m.ForgotPasswordPage })), { ssr: false });
+const ResetPasswordPage = dynamic(() => import("@/components/auth/ForgotPasswordPage").then((m) => ({ default: m.ResetPasswordPage })), { ssr: false });
+const VerifyEmailPage = dynamic(() => import("@/components/auth/VerifyEmailPage").then((m) => ({ default: m.VerifyEmailPage })), { ssr: false });
+const FarmerDashboard = dynamic(() => import("@/components/farmer/FarmerDashboard").then((m) => ({ default: m.FarmerDashboard })), { ssr: false });
+const AdminDashboard = dynamic(() => import("@/components/admin/AdminDashboard").then((m) => ({ default: m.AdminDashboard })), { ssr: false });
 
 // FL2: Error boundary to prevent white-screen crashes
 class ErrorBoundary extends Component<

@@ -11,7 +11,24 @@ env:
   BACKEND_API_URL: https://api.farmclaim.naheel.me
 
 jobs:
+  # Gates the backend deploy: a broken handler change must not reach production.
+  # ponytail: project path, not the solution - SDK 8 on this runner can't read .slnx.
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Run tests
+        run: dotnet test FarmClaim/FarmClaim.Tests/FarmClaim.Tests.csproj -c Release --nologo
+
   deploy-backend:
+    needs: test
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -35,7 +52,6 @@ jobs:
           file: ./FarmClaim/Dockerfile
           push: true
           provenance: false
-          no-cache: true
           tags: |
             ${{ env.REGISTRY }}/naheel0/farmclaim-backend:${{ github.sha }}
             ${{ env.REGISTRY }}/naheel0/farmclaim-backend:latest

@@ -1,4 +1,5 @@
 ﻿using FarmClaim.Application.Common.Interfaces;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using System.Net.Http.Json;
@@ -10,18 +11,39 @@ namespace FarmClaim.Infrastructure.Services
     {
         private readonly HttpClient _httpClient;
         private readonly ILogger<WeatherApiService> _logger;
+        private readonly IMemoryCache _cache;
         private readonly string _provider;
 
-        public WeatherApiService(HttpClient httpClient, IConfiguration config, ILogger<WeatherApiService> logger)
+        // ponytail: 24h, not longer. Archive data for a *past* date is immutable so it
+        // would tolerate a much longer TTL, but today's date is still being filled in by
+        // the archive API — a long TTL would freeze incomplete data. 24h covers the real
+        // case (re-reading the same incident date on retry/view) without going stale.
+        private static readonly TimeSpan CacheTtl = TimeSpan.FromHours(24);
+
+        public WeatherApiService(
+            HttpClient httpClient,
+            IConfiguration config,
+            IMemoryCache cache,
+            ILogger<WeatherApiService> logger)
         {
             _httpClient = httpClient;
             _logger = logger;
+            _cache = cache;
             _provider = config["WeatherApi:Provider"] ?? "OpenMeteo";
             _httpClient.BaseAddress = new Uri("https://archive-api.open-meteo.com");
         }
 
         public async Task<WeatherSnapshot> GetWeatherAsync(double latitude, double longitude, DateTime date, CancellationToken ct = default)
         {
+            // Coords rounded to 2dp (~1km) so we get one cache entry per location instead
+            // of one per arbitrary decimal precision in the request.
+            var cacheKey = $"weather:{latitude:F2}:{longitude:F2}:{date:yyyy-MM-dd}";
+            if (_cache.TryGetValue(cacheKey, out WeatherSnapshot? cached) && cached is not null)
+            {
+                _logger.LogDebug("Weather cache hit for {Key}", cacheKey);
+                return cached;
+            }
+
             _logger.LogInformation("Fetching weather for {Lat},{Lon} on {Date}", latitude, longitude, date.ToString("yyyy-MM-dd"));
 
             var url = $"/v1/archive?latitude={latitude}&longitude={longitude}" +
@@ -76,6 +98,8 @@ namespace FarmClaim.Infrastructure.Services
 
             _logger.LogInformation("Weather fetched: {Temp}C, {Rain}mm rain, {Wind}km/h wind, {Condition}",
                 snapshot.TemperatureCelsius, snapshot.RainfallMm, snapshot.WindSpeedKmh, snapshot.WeatherCondition);
+
+            _cache.Set(cacheKey, snapshot, CacheTtl);
 
             return snapshot;
         }

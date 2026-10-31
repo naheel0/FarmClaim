@@ -3,9 +3,6 @@ import { withSentryConfig } from "@sentry/nextjs";
 
 const nextConfig: NextConfig = {
   output: "standalone",
-  typescript: {
-    ignoreBuildErrors: true,
-  },
   reactStrictMode: false,
   allowedDevOrigins: ["*.space-z.ai"],
   images: {
@@ -23,14 +20,9 @@ const nextConfig: NextConfig = {
         source: "/api/:path*",
         destination: `${apiUrl}/api/:path*`,
       },
-      {
-        source: "/swagger/:path*",
-        destination: `${apiUrl}/swagger/:path*`,
-      },
-      {
-        source: "/hangfire/:path*",
-        destination: `${apiUrl}/hangfire/:path*`,
-      },
+      // ponytail: /swagger and /hangfire rewrites removed. They exposed the API explorer
+      // and the job dashboard on the public frontend origin. The dev server does not need
+      // them — hit the backend on localhost:5161 directly when you need either.
       {
         source: "/hubs/:path*",
         destination: `${apiUrl}/hubs/:path*`,
