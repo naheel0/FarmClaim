@@ -200,8 +200,9 @@ export function ForgotPasswordPage() {
 
 export function ResetPasswordPage() {
   const navigate = useApp((s) => s.navigate);
-  const [email, setEmail] = useState("");
-  const [token, setToken] = useState("");
+  const query = useApp((s) => s.route.query);
+  const [email, setEmail] = useState(query.email ?? "");
+  const [token, setToken] = useState(query.token ?? "");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [showPwd, setShowPwd] = useState(false);

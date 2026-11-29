@@ -93,8 +93,8 @@ namespace FarmClaim.Application.Features.Auth.Commands.ForgotPassword
             await _context.SaveChangesAsync(ct);
 
             // Enqueue email (fire-and-forget via Hangfire)
-            var frontendBaseUrl = _configuration["FrontendBaseUrl"]
-                ?? "http://localhost:3000";
+            var frontendBaseUrl = (_configuration["FrontendBaseUrl"]
+                ?? "https://farmclaim.naheel.me").TrimEnd('/');
 
             await _emailQueue.EnqueueEmailAsync(
                 toEmail: user.Email,
