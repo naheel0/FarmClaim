@@ -354,12 +354,23 @@ DUCKDNS_TOKEN=your-duckdns-token
 
 ## Screenshots
 
-> Screenshots are not included in this repository yet. Replace the placeholders below with your own captures.
-
+### Landing Page
 ![Landing page](./screenshots/landing.png)
-![Farmer dashboard](./screenshots/farmer-dashboard.png)
-![Claim with AI analysis](./screenshots/claim-ai-analysis.png)
-![Admin dashboard](./screenshots/admin-dashboard.png)
+
+### Weather & Storm Verification
+![Storm verification](./screenshots/storm-verification.png)
+
+### Platform Features
+![Platform features](./screenshots/features.png)
+
+### Insurance Journey
+![Insurance journey](./screenshots/journey.png)
+
+### Insurance Plans
+![Insurance plans](./screenshots/plans.png)
+
+### AI Claim Verification
+![AI claim verification](./screenshots/ai-verification.png)
 
 ---
 
@@ -545,11 +556,9 @@ Building FarmClaim taught me how the pieces of a production-grade full-stack sys
 
 ## Author
 
-**Your Name Here**
+**Naheel Muhammed PK**
 
-- GitHub: [github.com/yourusername](https://github.com/yourusername)
-- LinkedIn: [linkedin.com/in/yourprofile](https://linkedin.com/in/yourprofile)
-- Portfolio: [yourwebsite.com](https://yourwebsite.com)
-- Email: youremail@example.com
-
-*(Replace the placeholders above with your real details.)*
+- GitHub: [naheel0](https://github.com/naheel0)
+- LinkedIn: [Naheel Muhammed](https://www.linkedin.com/in/naheel-muhammed)
+- Portfolio: [naheel.me](https://naheel.me)
+- Email: [hello@naheel.me](mailto:hello@naheel.me)
