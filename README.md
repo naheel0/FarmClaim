@@ -4,7 +4,7 @@
 
 FarmClaim is a full-stack application that digitizes the entire crop-insurance lifecycle — from registration and policy purchase to AI-assisted claim verification and payout. Farmers file claims with photos of damaged crops; the backend automatically pulls historical weather data for the incident day and runs a Google Gemini vision model to estimate the damage; and admins review the evidence, approve/reject claims, and process payments — all with real-time notifications and a full audit trail.
 
-**Live deployment:** [https://farmclaim.naheel.me](https://farmclaim.naheel.me)
+**Live deployment:** [https://farmclaim.naheel.me](https://farmclaim.naheel.me) · **Case study:** [naheel.me/projects/farmclaim](https://naheel.me/projects/farmclaim)
 
 ---
 
