@@ -537,6 +537,7 @@ A GitHub Actions workflow (`.github/workflows/deploy.yml`) runs on every push to
 
 1. Builds the backend and frontend as Docker images and pushes them to **GHCR** (`ghcr.io/naheel0/farmclaim-backend` / `farmclaim-frontend`).
 2. Authenticates to Azure (`AZURE_CREDENTIALS` secret) and updates the **Azure Container Apps** environments.
+   When the repository secret `NEON_CONNECTION_STRING` is present, the backend job also stores it as the Container App secret `neon-conn` and sets `DatabaseProvider=PostgreSQL` + `ConnectionStrings__PostgreSql=secretref:neon-conn`; remove that secret (or set it to empty) to keep SQL Server.
 3. Verifies the deployment by curling the API health endpoint.
 
 **2. Self-hosted template**

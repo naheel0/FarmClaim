@@ -100,6 +100,23 @@ jobs:
             -n backend \
             --image ${{ env.REGISTRY }}/naheel0/farmclaim-backend:${{ github.sha }}
 
+      - name: Configure PostgreSQL (Neon) database
+        env:
+          NEON_CONNECTION_STRING: ${{ secrets.NEON_CONNECTION_STRING }}
+        run: |
+          if [ -z "$NEON_CONNECTION_STRING" ]; then
+            echo "NEON_CONNECTION_STRING secret not set; keeping existing database configuration."
+            exit 0
+          fi
+          az containerapp secret set \
+            -g ${{ env.AZURE_RESOURCE_GROUP }} \
+            -n backend \
+            --secrets "neon-conn=$NEON_CONNECTION_STRING" > /dev/null
+          az containerapp update \
+            -g ${{ env.AZURE_RESOURCE_GROUP }} \
+            -n backend \
+            --set-env-vars DatabaseProvider=PostgreSQL ConnectionStrings__PostgreSql=secretref:neon-conn > /dev/null
+
       - name: Health check
         run: |
           sleep 30
