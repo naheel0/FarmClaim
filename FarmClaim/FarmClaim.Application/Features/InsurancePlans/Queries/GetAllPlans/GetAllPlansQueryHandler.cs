@@ -46,7 +46,8 @@ namespace FarmClaim.Application.Features.InsurancePlans.Queries.GetAllPlans
                 q = q.Where(p =>
                     p.Name.ToLower().Contains(term) ||
                     p.Provider.ToLower().Contains(term) ||
-                    p.CropType.ToLower().Contains(term));
+                    p.CropType.ToLower().Contains(term) ||
+                    (p.Category != null && p.Category.ToLower().Contains(term)));
             }
 
             var totalCount = await q.CountAsync(ct);
@@ -61,6 +62,8 @@ namespace FarmClaim.Application.Features.InsurancePlans.Queries.GetAllPlans
             {
                 Id = p.Id,
                 Name = p.Name,
+                Description = p.Description,
+                Category = p.Category,
                 CropType = p.CropType,
                 Provider = p.Provider,
                 PremiumRatePerHectare = p.PremiumRatePerHectare,

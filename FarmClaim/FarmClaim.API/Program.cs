@@ -5,6 +5,7 @@ using FarmClaim.Application.Common.Interfaces;
 using FarmClaim.Application.Common.Services;
 using FarmClaim.Infrastructure.Data;
 using FarmClaim.Infrastructure.Data.Database;
+using FarmClaim.Infrastructure.Data.Seed;
 using FarmClaim.Infrastructure.JWT;
 using FarmClaim.Infrastructure.Services;
 using FluentValidation;
@@ -550,6 +551,27 @@ if (app.Environment.IsDevelopment())
             Console.WriteLine($"Migration failed: {ex.Message}");
             throw;
         }
+    }
+}
+
+// ============================================
+// DEMO INSURANCE PLAN SEEDING
+// Idempotent: inserts missing demo plans only; never overwrites admin changes.
+// Runs for both SQL Server and PostgreSQL regardless of provider.
+// ============================================
+using (var scope = app.Services.CreateScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+    try
+    {
+        var seeded = await InsurancePlanSeeder.SeedAsync(db, app.Logger);
+        if (seeded > 0)
+            Console.WriteLine($"Seeded {seeded} demo insurance plans.");
+    }
+    catch (Exception ex)
+    {
+        app.Logger.LogError(ex, "Demo insurance plan seeding failed");
+        throw;
     }
 }
 

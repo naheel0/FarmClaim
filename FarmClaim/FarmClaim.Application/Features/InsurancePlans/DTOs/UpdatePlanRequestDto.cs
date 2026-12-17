@@ -12,6 +12,18 @@ namespace FarmClaim.Application.Features.InsurancePlans.DTOs
         [MaxLength(2000)]
         public string? Description { get; set; }
 
+        [MaxLength(100)]
+        public string? Category { get; set; }
+
+        [MaxLength(8000)]
+        public string? CoverageDetails { get; set; }
+
+        [MaxLength(8000)]
+        public string? Exclusions { get; set; }
+
+        [MaxLength(8000)]
+        public string? TermsAndConditions { get; set; }
+
         [Required]
         [MaxLength(100)]
         public string CropType { get; set; } = string.Empty;

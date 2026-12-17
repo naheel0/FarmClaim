@@ -13,6 +13,9 @@ namespace FarmClaim.Infrastructure.Data.Configurations
 
             b.Property(p => p.Name).IsRequired().HasMaxLength(200);
             b.Property(p => p.Description).HasMaxLength(2000);
+            b.Property(p => p.Category).HasMaxLength(100);
+            // CoverageDetails, Exclusions and TermsAndConditions are long-form text
+            // (nvarchar(max) on SQL Server, text on PostgreSQL).
             b.Property(p => p.CropType).IsRequired().HasMaxLength(100);
             b.Property(p => p.Provider).IsRequired().HasMaxLength(200);
 

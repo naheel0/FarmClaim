@@ -8,6 +8,10 @@ namespace FarmClaim.Application.Features.InsurancePlans.DTOs
         public Guid Id { get; init; }
         public string Name { get; init; } = string.Empty;
         public string? Description { get; init; }
+        public string? Category { get; init; }
+        public string? CoverageDetails { get; init; }
+        public string? Exclusions { get; init; }
+        public string? TermsAndConditions { get; init; }
         public string CropType { get; init; } = string.Empty;
         public string Provider { get; init; } = string.Empty;
         public decimal PremiumRatePerHectare { get; init; }

@@ -46,6 +46,15 @@ namespace FarmClaim.Application.Features.InsurancePlans.Commands.UpdatePlan
 
             plan.Name = command.Request.Name.Trim();
             plan.Description = command.Request.Description?.Trim();
+            // Preserve existing detail metadata when an older client omits these optional fields.
+            if (command.Request.Category != null)
+                plan.Category = command.Request.Category.Trim();
+            if (command.Request.CoverageDetails != null)
+                plan.CoverageDetails = command.Request.CoverageDetails.Trim();
+            if (command.Request.Exclusions != null)
+                plan.Exclusions = command.Request.Exclusions.Trim();
+            if (command.Request.TermsAndConditions != null)
+                plan.TermsAndConditions = command.Request.TermsAndConditions.Trim();
             plan.CropType = command.Request.CropType.Trim();
             plan.Provider = command.Request.Provider.Trim();
             plan.PremiumRatePerHectare = command.Request.PremiumRatePerHectare;
@@ -68,6 +77,10 @@ namespace FarmClaim.Application.Features.InsurancePlans.Commands.UpdatePlan
                 Id = plan.Id,
                 Name = plan.Name,
                 Description = plan.Description,
+                Category = plan.Category,
+                CoverageDetails = plan.CoverageDetails,
+                Exclusions = plan.Exclusions,
+                TermsAndConditions = plan.TermsAndConditions,
                 CropType = plan.CropType,
                 Provider = plan.Provider,
                 PremiumRatePerHectare = plan.PremiumRatePerHectare,

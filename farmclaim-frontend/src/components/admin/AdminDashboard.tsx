@@ -1011,6 +1011,9 @@ function AdminPlansPage() {
                 <div className="flex items-start justify-between mb-3">
                   <div>
                     <Badge variant="outline">{plan.cropType}</Badge>
+                    {plan.category && (
+                      <Badge variant="secondary" className="ml-1.5 font-normal">{plan.category}</Badge>
+                    )}
                     <div className="font-serif text-lg font-semibold mt-2">{plan.name}</div>
                     <div className="text-xs text-muted-foreground">{plan.provider}</div>
                   </div>

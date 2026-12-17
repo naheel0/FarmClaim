@@ -17,6 +17,7 @@ FarmClaim is a full-stack application that digitizes the entire crop-insurance l
 - [Project Structure](#project-structure)
 - [Getting Started](#getting-started)
 - [Environment Variables](#environment-variables)
+- [Demo Insurance Plans](#demo-insurance-plans)
 - [Usage](#usage)
 - [Screenshots](#screenshots)
 - [API Documentation](#api-documentation)
@@ -371,6 +372,41 @@ DUCKDNS_TOKEN=your-duckdns-token
 ```
 
 > **Never commit real secrets.** The frontend `.env.example` documents `NEXT_PUBLIC_RAZORPAY_KEY_ID` (public key only) and `NEXT_PUBLIC_API_BASE_URL`. All server-side secrets live in the API configuration or environment variables.
+
+---
+
+## Demo Insurance Plans
+
+FarmClaim seeds a ready-to-display catalogue of **12 illustrative agricultural insurance plans** on startup
+(11 active, 1 inactive) through `InsurancePlanSeeder` in `FarmClaim.Infrastructure/Data/Seed`. They are demo
+products for the Indian agricultural market offered under the fictional provider **FarmClaim Demo Insurance**
+and are **not actual insurer-approved products or government schemes**. Every seeded description, terms block
+and the README make this clear.
+
+| Plan | Category | Crop / Asset | Premium / ha (INR) | Sum insured / ha (INR) | Coverage | Eligible area (ha) | Duration | Status |
+|---|---|---|---|---:|---:|---:|---:|---:|---|
+| Paddy Yield Shield | Crop Insurance | Paddy | 1,200 | 45,000 | 80% | 0.5 - 25 | 6 months | Active |
+| Wheat Yield Shield | Crop Insurance | Wheat | 900 | 35,000 | 80% | 0.5 - 25 | 6 months | Active |
+| Cotton Yield Shield | Crop Insurance | Cotton | 1,800 | 60,000 | 80% | 1 - 20 | 9 months | Active (3 monthly installments) |
+| Sugarcane Yield Shield | Crop Insurance | Sugarcane | 2,200 | 85,000 | 75% | 0.5 - 15 | 12 months | Active (2 quarterly installments) |
+| Monsoon Rainfall Shield | Weather-Based Crop Insurance | Paddy | 750 | 30,000 | 90% | 0.5 - 30 | 4 months | Active |
+| Heat Stress Weather Shield | Weather-Based Crop Insurance | Wheat | 600 | 28,000 | 90% | 0.5 - 30 | 4 months | Active |
+| Dairy & Cattle Livestock Cover | Livestock Insurance | Livestock | 4,500 | 1,20,000 | 85% | 0.5 - 10 | 12 months | Active |
+| Tractor & Farm Equipment Cover | Farm Equipment Insurance | Farm Equipment | 3,500 | 80,000 | 90% | 0.5 - 20 | 12 months | Active |
+| Farm Property & Barn Cover | Farm Property Insurance | Farm Property | 2,800 | 1,00,000 | 85% | 0.5 - 10 | 12 months | Active |
+| Mango & Banana Orchard Cover | Horticulture Insurance | Horticulture | 3,000 | 75,000 | 80% | 0.25 - 10 | 12 months | Active (2 quarterly installments) |
+| Soil Health & Land Restoration Cover | Soil and Land Protection Insurance | All Crops | 500 | 20,000 | 70% | 0.5 - 30 | 12 months | Active |
+| Pulses Yield Shield | Crop Insurance | Pulses | 700 | 25,000 | 75% | 0.5 - 20 | 6 months | Inactive (status demo) |
+
+Each plan also carries coverage details, exclusions and terms & conditions shown in the plan detail dialog.
+
+**Seeding behaviour**
+
+- Runs automatically at API startup for both SQL Server and PostgreSQL; in Development it runs after auto-migrations.
+- Idempotent: stable GUIDs (`d1000000-...-000000000001` ... `000000000012`) and unique plan names mean restarts never duplicate rows.
+- Non-destructive: existing rows — including plans renamed, edited, deactivated or soft-deleted by an administrator — are skipped, never overwritten or resurrected.
+- Non-crop categories (Livestock, Farm Equipment, Farm Property, Soil and Land Protection) can be purchased for any farm; crop-specific categories still require a matching farm crop type.
+- Schema changes are in provider-specific migrations: `AddInsurancePlanDemoDetails` (SQL Server in `FarmClaim.Infrastructure/Migrations`, PostgreSQL in `FarmClaim.Migrations.PostgreSql/Migrations`). Apply the matching migration before deploying.
 
 ---
 

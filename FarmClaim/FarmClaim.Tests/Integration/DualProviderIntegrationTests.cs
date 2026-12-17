@@ -16,14 +16,17 @@ using FarmClaim.Application.Features.Auth.DTOs;
 using FarmClaim.Application.Features.Claims.Queries.GetMyClaims;
 using FarmClaim.Application.Features.Farmers.Queries.GetAllFarmers;
 using FarmClaim.Application.Features.InsurancePlans.Queries.GetAllPlans;
+using FarmClaim.Application.Features.InsurancePlans.Queries.GetPlanById;
 using FarmClaim.Application.Features.Notifications.DTOs;
 using FarmClaim.Application.Features.Payments.Commands.ProcessWebhookEvent;
 using FarmClaim.Application.Features.Payments.Commands.VerifyPayment;
 using FarmClaim.Application.Features.Payments.DTOs;
+using FarmClaim.Domain.Constants;
 using FarmClaim.Domain.Entities;
 using FarmClaim.Domain.Enums;
 using FarmClaim.Infrastructure.Data;
 using FarmClaim.Infrastructure.Data.Database;
+using FarmClaim.Infrastructure.Data.Seed;
 using FarmClaim.Infrastructure.JWT;
 using FarmClaim.Infrastructure.Jobs;
 using FarmClaim.Infrastructure.Services;
@@ -950,6 +953,207 @@ namespace FarmClaim.Tests.Integration
                 var aiJob = typeof(ClaimBackgroundJobService).GetMethod(nameof(ClaimBackgroundJobService.ProcessAIAnalysisAsync))!;
                 Assert.NotNull(aiJob.GetCustomAttributes(typeof(AutomaticRetryAttribute), false).SingleOrDefault());
                 Assert.NotNull(aiJob.GetCustomAttributes(typeof(DisableConcurrentExecutionAttribute), false).SingleOrDefault());
+            });
+        }
+
+        // ============================================================
+        // Demo insurance plan seeding
+        // ============================================================
+
+        [Fact]
+        public async Task Demo_plan_seeding_is_idempotent_and_preserves_admin_changes_on_both_providers()
+        {
+            await _fixture.ForEachProviderAsync(async (target, ctx) =>
+            {
+                var added = await InsurancePlanSeeder.SeedAsync(ctx);
+                Assert.Equal(12, added);
+
+                var seeded = await ctx.InsurancePlans.IgnoreQueryFilters().AsNoTracking().ToListAsync();
+                Assert.Equal(12, seeded.Count);
+                Assert.Equal(InsurancePlanCategories.All.Length, seeded.Select(p => p.Category).Distinct().Count());
+                Assert.True(seeded.Count(p => p.IsActive) >= 10);
+                Assert.Equal(12, seeded.Select(p => p.Id).Distinct().Count());
+                Assert.Equal(12, seeded.Select(p => p.Name.ToLowerInvariant()).Distinct().Count());
+                Assert.All(seeded, p =>
+                {
+                    Assert.Contains(p.Id, InsurancePlanSeeder.DemoPlanIds);
+                    Assert.False(string.IsNullOrWhiteSpace(p.Name));
+                    Assert.False(string.IsNullOrWhiteSpace(p.Description));
+                    Assert.Contains("not an insurer-approved", p.Description!, StringComparison.OrdinalIgnoreCase);
+                    Assert.False(string.IsNullOrWhiteSpace(p.Category));
+                    Assert.False(string.IsNullOrWhiteSpace(p.CropType));
+                    Assert.Equal(InsurancePlanSeeder.DemoProviderName, p.Provider);
+                    Assert.True(p.PremiumRatePerHectare > 0);
+                    Assert.True(p.SumInsuredPerHectare > 0);
+                    Assert.InRange(p.CoveragePercentage, 1, 100);
+                    Assert.True(p.PolicyDurationMonths > 0);
+                    Assert.True(p.MinAreaInHectares > 0);
+                    Assert.True(p.MaxAreaInHectares >= p.MinAreaInHectares);
+                    Assert.False(string.IsNullOrWhiteSpace(p.CoverageDetails));
+                    Assert.False(string.IsNullOrWhiteSpace(p.Exclusions));
+                    Assert.False(string.IsNullOrWhiteSpace(p.TermsAndConditions));
+                    if (p.SupportsInstallments)
+                    {
+                        Assert.True(p.InstallmentCount > 1);
+                        Assert.NotNull(p.InstallmentFrequency);
+                    }
+                });
+
+                // Restarting/rerunning the seeder inserts nothing.
+                Assert.Equal(0, await InsurancePlanSeeder.SeedAsync(ctx));
+                Assert.Equal(12, await ctx.InsurancePlans.IgnoreQueryFilters().CountAsync());
+
+                // Simulate admin edits and soft delete; rerunning must not overwrite or resurrect.
+                var edited = await ctx.InsurancePlans.SingleAsync(p => p.Id == InsurancePlanSeeder.DemoPlanIds[0]);
+                edited.Name = "Paddy Yield Shield - Admin Edition";
+                edited.Description = "Admin customised description";
+                edited.PremiumRatePerHectare = 1999m;
+                edited.Category = "Admin Custom Category";
+                edited.CoverageDetails = "Admin customised coverage";
+                var deleted = await ctx.InsurancePlans.IgnoreQueryFilters().SingleAsync(p => p.Id == InsurancePlanSeeder.DemoPlanIds[1]);
+                deleted.IsDeleted = true;
+                deleted.IsActive = false;
+                await ctx.SaveChangesAsync();
+
+                Assert.Equal(0, await InsurancePlanSeeder.SeedAsync(ctx));
+
+                await using var verify = _fixture.CreateContext(target, withAuditInterceptor: false);
+                Assert.Equal(12, await verify.InsurancePlans.IgnoreQueryFilters().CountAsync());
+                var persistedEdit = await verify.InsurancePlans.IgnoreQueryFilters()
+                    .SingleAsync(p => p.Id == InsurancePlanSeeder.DemoPlanIds[0]);
+                Assert.Equal("Paddy Yield Shield - Admin Edition", persistedEdit.Name);
+                Assert.Equal("Admin customised description", persistedEdit.Description);
+                Assert.Equal(1999m, persistedEdit.PremiumRatePerHectare);
+                Assert.Equal("Admin Custom Category", persistedEdit.Category);
+                Assert.Equal("Admin customised coverage", persistedEdit.CoverageDetails);
+                var persistedDeleted = await verify.InsurancePlans.IgnoreQueryFilters()
+                    .SingleAsync(p => p.Id == InsurancePlanSeeder.DemoPlanIds[1]);
+                Assert.True(persistedDeleted.IsDeleted);
+                Assert.False(persistedDeleted.IsActive);
+
+                // Idempotent even from a brand-new DbContext (fresh startup).
+                await using var restartCtx = _fixture.CreateContext(target);
+                Assert.Equal(0, await InsurancePlanSeeder.SeedAsync(restartCtx));
+                Assert.Equal(12, await restartCtx.InsurancePlans.IgnoreQueryFilters().CountAsync());
+            });
+        }
+
+        [Fact]
+        public async Task Seeded_plans_are_listed_and_detailed_with_categories_and_metadata()
+        {
+            await _fixture.ForEachProviderAsync(async (_, ctx) =>
+            {
+                await InsurancePlanSeeder.SeedAsync(ctx);
+
+                var listHandler = new GetAllPlansQueryHandler(ctx, NullLogger<GetAllPlansQueryHandler>.Instance);
+                var publicList = await listHandler.Handle(new GetAllPlansQuery(PageNumber: 1, PageSize: 50, AdminContext: false), CancellationToken.None);
+
+                // 11 active demo plans are publicly visible; the inactive demo plan is hidden.
+                Assert.Equal(11, publicList.TotalCount);
+                Assert.All(publicList.Items, p =>
+                {
+                    Assert.True(p.IsActive);
+                    Assert.False(string.IsNullOrWhiteSpace(p.Description));
+                    Assert.False(string.IsNullOrWhiteSpace(p.Category));
+                    Assert.True(p.PremiumRatePerHectare > 0);
+                    Assert.True(p.SumInsuredPerHectare > 0);
+                });
+                Assert.DoesNotContain(publicList.Items, p => p.Name == "Pulses Yield Shield");
+                Assert.Equal(InsurancePlanCategories.All.Length,
+                    publicList.Items.Select(p => p.Category).Distinct().Count());
+
+                var weatherCrop = await listHandler.Handle(
+                    new GetAllPlansQuery(PageNumber: 1, PageSize: 50, SearchTerm: "weather-based", AdminContext: false),
+                    CancellationToken.None);
+                Assert.Equal(2, weatherCrop.TotalCount);
+
+                var paddyPlans = await listHandler.Handle(
+                    new GetAllPlansQuery(PageNumber: 1, PageSize: 50, CropType: "Paddy", AdminContext: false),
+                    CancellationToken.None);
+                Assert.Equal(2, paddyPlans.TotalCount);
+
+                var adminList = await listHandler.Handle(
+                    new GetAllPlansQuery(PageNumber: 1, PageSize: 50, AdminContext: true),
+                    CancellationToken.None);
+                Assert.Equal(12, adminList.TotalCount);
+                Assert.Contains(adminList.Items, p => p.Name == "Pulses Yield Shield" && !p.IsActive);
+
+                var detailHandler = new GetPlanByIdQueryHandler(ctx);
+                var detail = await detailHandler.Handle(
+                    new GetPlanByIdQuery(InsurancePlanSeeder.DemoPlanIds[0], AdminContext: false),
+                    CancellationToken.None);
+                Assert.Equal("Paddy Yield Shield", detail.Name);
+                Assert.Equal(InsurancePlanCategories.Crop, detail.Category);
+                Assert.False(string.IsNullOrWhiteSpace(detail.CoverageDetails));
+                Assert.False(string.IsNullOrWhiteSpace(detail.Exclusions));
+                Assert.False(string.IsNullOrWhiteSpace(detail.TermsAndConditions));
+                Assert.NotNull(detail.MinAreaInHectares);
+                Assert.NotNull(detail.MaxAreaInHectares);
+                Assert.Contains("not an insurer-approved", detail.Description!, StringComparison.OrdinalIgnoreCase);
+
+                await Assert.ThrowsAsync<NotFoundException>(() => detailHandler.Handle(
+                    new GetPlanByIdQuery(InsurancePlanSeeder.DemoPlanIds[11], AdminContext: false),
+                    CancellationToken.None));
+            });
+        }
+
+        [Fact]
+        public async Task Seeded_non_crop_plans_can_be_purchased_on_crop_farms_and_inactive_is_blocked()
+        {
+            await _fixture.ForEachProviderAsync(async (_, ctx) =>
+            {
+                await InsurancePlanSeeder.SeedAsync(ctx);
+
+                var user = new User
+                {
+                    Email = "buyer@test.local",
+                    FirstName = "Demo",
+                    LastName = "Buyer",
+                    Role = UserRole.Farmer,
+                    Status = UserStatus.Active
+                };
+                var paddyFarm = new Farm { Name = "Paddy Plot", User = user, CropType = "Paddy", AreaInHectares = 1.5m };
+                var wheatFarm = new Farm { Name = "Wheat Plot", User = user, CropType = "Wheat", AreaInHectares = 2m };
+                ctx.Users.Add(user);
+                ctx.Farms.AddRange(paddyFarm, wheatFarm);
+                await ctx.SaveChangesAsync();
+
+                var service = new PolicyCreationService(
+                    ctx,
+                    new UnitOfWork(ctx),
+                    NullLogger<PolicyCreationService>.Instance);
+
+                var paddyPlan = await ctx.InsurancePlans.AsNoTracking()
+                    .SingleAsync(p => p.Id == InsurancePlanSeeder.DemoPlanIds[0]);
+                var policy = await service.CreatePolicyAsync(
+                    user.Id, paddyFarm.Id, paddyPlan.Id,
+                    DateTime.UtcNow.Date, null, null, CancellationToken.None);
+
+                Assert.Equal(paddyPlan.Id, policy.InsurancePlanId);
+                Assert.Equal(paddyPlan.PremiumRatePerHectare * paddyFarm.AreaInHectares, policy.Premium);
+                Assert.Equal(paddyPlan.SumInsuredPerHectare * paddyFarm.AreaInHectares, policy.SumInsured);
+                Assert.True(await ctx.InsurancePolicies.AnyAsync(p => p.Id == policy.Id));
+
+                // Crop-specific plan still rejects a mismatched farm crop type.
+                await Assert.ThrowsAsync<ValidationException>(() => service.CreatePolicyAsync(
+                    user.Id, wheatFarm.Id, paddyPlan.Id,
+                    DateTime.UtcNow.Date, null, null, CancellationToken.None));
+
+                // Non-crop category (livestock) skips the crop-type match and can be bought on a wheat farm.
+                var livestockPlan = await ctx.InsurancePlans.AsNoTracking()
+                    .SingleAsync(p => p.Category == InsurancePlanCategories.Livestock);
+                var livestockPolicy = await service.CreatePolicyAsync(
+                    user.Id, wheatFarm.Id, livestockPlan.Id,
+                    DateTime.UtcNow.Date, null, null, CancellationToken.None);
+                Assert.Equal(livestockPlan.Id, livestockPolicy.InsurancePlanId);
+
+                // Inactive seeded plan is not purchasable.
+                var inactivePlan = await ctx.InsurancePlans.IgnoreQueryFilters().AsNoTracking()
+                    .SingleAsync(p => p.Id == InsurancePlanSeeder.DemoPlanIds[11]);
+                Assert.False(inactivePlan.IsActive);
+                await Assert.ThrowsAsync<NotFoundException>(() => service.CreatePolicyAsync(
+                    user.Id, paddyFarm.Id, inactivePlan.Id,
+                    DateTime.UtcNow.Date, null, null, CancellationToken.None));
             });
         }
 

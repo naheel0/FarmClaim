@@ -74,7 +74,8 @@ export function PlansBrowsePage() {
       (search === "" ||
         p.name.toLowerCase().includes(search.toLowerCase()) ||
         p.provider.toLowerCase().includes(search.toLowerCase()) ||
-        p.cropType.toLowerCase().includes(search.toLowerCase()))
+        p.cropType.toLowerCase().includes(search.toLowerCase()) ||
+        (p.category ?? "").toLowerCase().includes(search.toLowerCase()))
   );
 
   return (
@@ -88,7 +89,7 @@ export function PlansBrowsePage() {
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
-            placeholder="Search plans, providers, crops..."
+            placeholder="Search plans, providers, crops, categories..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="pl-9 h-11"
@@ -172,13 +173,18 @@ function PlanBrowseCard({
       className="overflow-hidden hover:shadow-lg transition-all hover:-translate-y-1 duration-300 flex flex-col cursor-pointer"
       onClick={onDetail}
     >
-      <div className="relative h-28 bg-gradient-to-br from-emerald-600 via-emerald-700 to-green-800 p-5 text-white">
+      <div className="relative min-h-28 bg-gradient-to-br from-emerald-600 via-emerald-700 to-green-800 p-5 text-white">
         <div className="absolute inset-0 leaf-pattern opacity-20" />
         <div className="relative flex items-start justify-between">
           <div>
             <Badge className="bg-white/20 text-white border-0">
               {cropEmojis[plan.cropType] ?? "🌱"} {plan.cropType}
             </Badge>
+            {plan.category && (
+              <Badge className="bg-white/10 text-white border-0 text-[10px] font-normal ml-1.5">
+                {plan.category}
+              </Badge>
+            )}
             <div className="font-serif text-lg font-semibold mt-2">{plan.name}</div>
           </div>
           <div className="text-right">
@@ -245,7 +251,7 @@ function PlanDetailDialog({
 
   return (
     <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 grid place-items-center p-4" onClick={onClose}>
-      <Card className="w-full max-w-lg max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+      <Card className="w-full max-w-2xl max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
         <CardContent className="p-6">
           {loading ? (
             <div className="space-y-4">
@@ -262,6 +268,11 @@ function PlanDetailDialog({
                   <Badge className="bg-emerald-100 text-emerald-800 border-0 mb-2">
                     {cropEmojis[plan.cropType] ?? "🌱"} {plan.cropType}
                   </Badge>
+                  {plan.category && (
+                    <Badge variant="outline" className="border-emerald-200 text-emerald-800 ml-1.5">
+                      {plan.category}
+                    </Badge>
+                  )}
                   <h3 className="font-serif text-xl font-semibold">{plan.name}</h3>
                   <p className="text-sm text-muted-foreground">by {plan.provider}</p>
                 </div>
@@ -296,6 +307,14 @@ function PlanDetailDialog({
                     </Badge>
                   </div>
                 </div>
+                {(plan.minAreaInHectares != null || plan.maxAreaInHectares != null) && (
+                  <div>
+                    <div className="text-xs text-muted-foreground uppercase tracking-wide">Eligible farm area</div>
+                    <div className="font-medium mt-1">
+                      {plan.minAreaInHectares ?? 0} ha - {plan.maxAreaInHectares != null ? `${plan.maxAreaInHectares} ha` : "no upper limit"}
+                    </div>
+                  </div>
+                )}
                 {plan.supportsInstallments && (
                   <div className="col-span-2">
                     <div className="text-xs text-muted-foreground uppercase tracking-wide">Installment plan</div>
@@ -305,6 +324,29 @@ function PlanDetailDialog({
                   </div>
                 )}
               </div>
+
+              {(plan.coverageDetails || plan.exclusions || plan.termsAndConditions) && (
+                <div className="mt-5 pt-5 border-t space-y-4 text-sm">
+                  {plan.coverageDetails && (
+                    <section>
+                      <h4 className="font-semibold mb-1">Coverage details</h4>
+                      <p className="text-muted-foreground whitespace-pre-line leading-relaxed">{plan.coverageDetails}</p>
+                    </section>
+                  )}
+                  {plan.exclusions && (
+                    <section>
+                      <h4 className="font-semibold mb-1">Exclusions</h4>
+                      <p className="text-muted-foreground whitespace-pre-line leading-relaxed">{plan.exclusions}</p>
+                    </section>
+                  )}
+                  {plan.termsAndConditions && (
+                    <section>
+                      <h4 className="font-semibold mb-1">Terms &amp; conditions</h4>
+                      <p className="text-muted-foreground whitespace-pre-line leading-relaxed">{plan.termsAndConditions}</p>
+                    </section>
+                  )}
+                </div>
+              )}
 
               <div className="flex gap-2 mt-6 pt-4 border-t">
                 <Button variant="outline" onClick={onClose} className="flex-1">Close</Button>

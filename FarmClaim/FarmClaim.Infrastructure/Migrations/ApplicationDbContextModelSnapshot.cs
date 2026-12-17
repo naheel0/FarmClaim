@@ -17,7 +17,7 @@ namespace FarmClaim.Infrastructure.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "8.0.0")
+                .HasAnnotation("ProductVersion", "8.0.11")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -389,7 +389,6 @@ namespace FarmClaim.Infrastructure.Migrations
                         .HasColumnType("float");
 
                     b.Property<string>("LocationGeoJson")
-                        .IsUnicode(false)
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<double?>("Longitude")
@@ -420,6 +419,13 @@ namespace FarmClaim.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("Category")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("CoverageDetails")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<decimal>("CoveragePercentage")
                         .HasColumnType("decimal(5, 2)");
 
@@ -434,6 +440,9 @@ namespace FarmClaim.Infrastructure.Migrations
                     b.Property<string>("Description")
                         .HasMaxLength(2000)
                         .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("Exclusions")
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<int?>("InstallmentCount")
                         .HasColumnType("int");
@@ -476,6 +485,9 @@ namespace FarmClaim.Infrastructure.Migrations
 
                     b.Property<bool>("SupportsInstallments")
                         .HasColumnType("bit");
+
+                    b.Property<string>("TermsAndConditions")
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("datetime2");
@@ -916,6 +928,7 @@ namespace FarmClaim.Infrastructure.Migrations
 
                     b.Property<string>("Role")
                         .IsRequired()
+                        .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
                     b.Property<string>("Status")

@@ -1,5 +1,6 @@
 using FarmClaim.Application.Common.Exceptions;
 using FarmClaim.Application.Common.Interfaces;
+using FarmClaim.Domain.Constants;
 using FarmClaim.Domain.Entities;
 using FarmClaim.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
@@ -56,7 +57,8 @@ namespace FarmClaim.Application.Common.Services
             if (plan == null)
                 throw new NotFoundException(nameof(InsurancePlan), insurancePlanId);
 
-            if (!string.IsNullOrWhiteSpace(farm.CropType)
+            if (InsurancePlanCategories.RequiresCropMatch(plan.Category)
+                && !string.IsNullOrWhiteSpace(farm.CropType)
                 && !string.IsNullOrWhiteSpace(plan.CropType)
                 && !string.Equals(farm.CropType, plan.CropType, StringComparison.OrdinalIgnoreCase))
             {

@@ -419,6 +419,13 @@ namespace FarmClaim.Migrations.PostgreSql.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<string>("Category")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("CoverageDetails")
+                        .HasColumnType("text");
+
                     b.Property<decimal>("CoveragePercentage")
                         .HasColumnType("decimal(5, 2)");
 
@@ -433,6 +440,9 @@ namespace FarmClaim.Migrations.PostgreSql.Migrations
                     b.Property<string>("Description")
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)");
+
+                    b.Property<string>("Exclusions")
+                        .HasColumnType("text");
 
                     b.Property<int?>("InstallmentCount")
                         .HasColumnType("integer");
@@ -475,6 +485,9 @@ namespace FarmClaim.Migrations.PostgreSql.Migrations
 
                     b.Property<bool>("SupportsInstallments")
                         .HasColumnType("boolean");
+
+                    b.Property<string>("TermsAndConditions")
+                        .HasColumnType("text");
 
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");

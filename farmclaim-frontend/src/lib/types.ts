@@ -104,6 +104,10 @@ export interface InsurancePlanDto {
   id: string;
   name: string;
   description: string | null;
+  category?: string | null;
+  coverageDetails?: string | null;
+  exclusions?: string | null;
+  termsAndConditions?: string | null;
   cropType: string;
   provider: string;
   premiumRatePerHectare: number;
@@ -330,6 +334,10 @@ export interface CreateClaimRequestDto {
 export interface CreatePlanRequestDto {
   name: string;
   description?: string | null;
+  category?: string | null;
+  coverageDetails?: string | null;
+  exclusions?: string | null;
+  termsAndConditions?: string | null;
   cropType: string;
   provider: string;
   premiumRatePerHectare: number;

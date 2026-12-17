@@ -14,6 +14,19 @@ namespace FarmClaim.Domain.Entities
         [MaxLength(2000)]
         public string? Description { get; set; }
 
+        /// <summary>
+        /// Insurance category (e.g. Crop Insurance, Livestock Insurance).
+        /// Nullable for backward compatibility with plans created before categories existed.
+        /// </summary>
+        [MaxLength(100)]
+        public string? Category { get; set; }
+
+        public string? CoverageDetails { get; set; }
+
+        public string? Exclusions { get; set; }
+
+        public string? TermsAndConditions { get; set; }
+
         [Required]
         [MaxLength(100)]
         public string CropType { get; set; } = string.Empty;

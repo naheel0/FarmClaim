@@ -11,6 +11,8 @@ namespace FarmClaim.Application.Features.InsurancePlans.Queries.GetAllPlans
     {
         public Guid Id { get; set; }
         public string Name { get; set; } = string.Empty;
+        public string? Description { get; set; }
+        public string? Category { get; set; }
         public string CropType { get; set; } = string.Empty;
         public string Provider { get; set; } = string.Empty;
         public decimal PremiumRatePerHectare { get; set; }

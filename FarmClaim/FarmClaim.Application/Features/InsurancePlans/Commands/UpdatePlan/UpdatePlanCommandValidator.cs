@@ -10,6 +10,10 @@ namespace FarmClaim.Application.Features.InsurancePlans.Commands.UpdatePlan
             RuleFor(x => x.AdminUserId).NotEmpty();
 
             RuleFor(x => x.Request.Name).NotEmpty().MaximumLength(200);
+            RuleFor(x => x.Request.Category).MaximumLength(100);
+            RuleFor(x => x.Request.CoverageDetails).MaximumLength(8000);
+            RuleFor(x => x.Request.Exclusions).MaximumLength(8000);
+            RuleFor(x => x.Request.TermsAndConditions).MaximumLength(8000);
             RuleFor(x => x.Request.CropType).NotEmpty().MaximumLength(100);
             RuleFor(x => x.Request.Provider).NotEmpty().MaximumLength(200);
             RuleFor(x => x.Request.PremiumRatePerHectare).GreaterThan(0);

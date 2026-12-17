@@ -12,6 +12,11 @@ namespace FarmClaim.Application.Features.InsurancePlans.Commands.CreatePlan
                 .NotEmpty().WithMessage("Plan name is required")
                 .MaximumLength(200);
 
+            RuleFor(x => x.Request.Category).MaximumLength(100);
+            RuleFor(x => x.Request.CoverageDetails).MaximumLength(8000);
+            RuleFor(x => x.Request.Exclusions).MaximumLength(8000);
+            RuleFor(x => x.Request.TermsAndConditions).MaximumLength(8000);
+
             RuleFor(x => x.Request.CropType)
                 .NotEmpty().WithMessage("Crop type is required")
                 .MaximumLength(100);
