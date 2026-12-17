@@ -84,7 +84,7 @@ This replaces manual inspection with reproducible, data-backed verification, mak
 | Clean Architecture (Domain / Application / Infrastructure / API) | Layered, testable design |
 | MediatR · CQRS | Command/query separation with pipeline behaviors |
 | FluentValidation | Request validation (runs inside the MediatR pipeline) |
-| EF Core 8 · SQL Server 2022 | ORM + 24 schema migrations |
+| EF Core 8 · SQL Server 2022 / PostgreSQL (Neon) | ORM + separate provider-specific migration sets |
 | Hangfire | Background jobs & scheduling |
 | SignalR | Real-time notifications |
 | Swashbuckle (Swagger/OpenAPI) | Interactive API docs |
@@ -202,12 +202,13 @@ FarmClaim/
 │   │       ├── InsurancePlans/ · InsurancePolicies/ · Payments/
 │   │       └── Admin/ · AuditLogs/ · Notifications/
 │   ├── FarmClaim.Domain/         # Entities + enums
-│   └── FarmClaim.Infrastructure/ # EF Core, migrations, jobs, email, integrations
-│       ├── Data/                 # ApplicationDbContext + audit interceptor
-│       ├── Migrations/           # 24 EF Core schema migrations
-│       ├── Jobs/                 # Weather, AI, maintenance (Hangfire)
-│       ├── Email/                # Razor templates + SMTP/ElasticEmail + queue
-│       └── Services/             # Gemini, Weather, Razorpay, Cloudinary, JWT
+│   ├── FarmClaim.Infrastructure/ # EF Core, SQL Server migrations, jobs, email, integrations
+│   │   ├── Data/                 # ApplicationDbContext, database provider setup, audit interceptor
+│   │   ├── Migrations/           # SQL Server EF Core migrations (existing deployment history)
+│   │   ├── Jobs/                 # Weather, AI, maintenance (Hangfire)
+│   │   ├── Email/                # Razor templates + SMTP/ElasticEmail + queue
+│   │   └── Services/             # Gemini, Weather, Razorpay, Cloudinary, JWT
+│   └── FarmClaim.Migrations.PostgreSql/ # PostgreSQL EF Core migrations
 │
 └── farmclaim-frontend/           # Next.js 16 + React 19 + TypeScript
     ├── public/
@@ -224,7 +225,7 @@ FarmClaim/
 ### Prerequisites
 
 - [.NET SDK 8](https://dotnet.microsoft.com/download/dotnet/8.0)
-- A SQL Server instance (or SQL Server LocalDB included with Visual Studio)
+- A SQL Server instance (SQL Server 2022 / LocalDB) **or** PostgreSQL 14+ (including Neon)
 - [Node.js 20+](https://nodejs.org) (Bun optionally used for installs) for the frontend
 - [Docker](https://www.docker.com/products/docker-desktop/) + Docker Compose if you want the full stack in one command
 
@@ -244,14 +245,40 @@ cd FarmClaim/FarmClaim.API
 dotnet restore
 
 # (optional) apply EF Core migrations explicitly — otherwise the API applies
-# pending migrations automatically when running with ASPNETCORE_ENVIRONMENT=Development
-dotnet ef database update
+# pending migrations automatically when running with ASPNETCORE_ENVIRONMENT=Development.
+# The app selects the provider and migration set from DatabaseProvider.
+dotnet ef database update \
+  --project ../FarmClaim.Infrastructure --startup-project ../FarmClaim.Infrastructure
 
 # run with Swagger at http://localhost:5161/swagger
 dotnet run --launch-profile http
 ```
 
 Set the environment variables listed in [Environment Variables](#environment-variables) (startup fails fast if the JWT secret is missing, too short, or a placeholder).
+
+**Switching databases** (configuration only — no code changes):
+
+```bash
+# Default: SQL Server (existing behavior; DatabaseProvider defaults to SqlServer)
+export DatabaseProvider=SqlServer
+export ConnectionStrings__DefaultConnection="Server=localhost,1433;Database=FarmClaimDb;User Id=sa;Password=...;TrustServerCertificate=True;Encrypt=False;"
+
+# PostgreSQL (local, Docker, or Neon)
+export DatabaseProvider=PostgreSQL
+export ConnectionStrings__PostgreSql="Host=ep-xxxx.region.aws.neon.tech;Database=neondb;Username=neondb_owner;Password=...;SSL Mode=Require;"
+```
+
+The connection string can also stay under `ConnectionStrings__DefaultConnection`; a non-empty
+provider-specific key (`ConnectionStrings__PostgreSql` / `ConnectionStrings__SqlServer`) takes precedence.
+Apply the PostgreSQL migration set when targeting PostgreSQL:
+
+```bash
+dotnet ef database update \
+  --project FarmClaim/FarmClaim.Migrations.PostgreSql \
+  --startup-project FarmClaim/FarmClaim.Migrations.PostgreSql
+```
+
+See [DATABASE_COMPATIBILITY.md](DATABASE_COMPATIBILITY.md) for the full compatibility report and Neon notes.
 
 ### 3. Run the frontend
 
@@ -274,14 +301,18 @@ Create a `.env` at the repo root with the values from [Environment Variables](#e
 docker compose up -d --build
 ```
 
-This starts SQL Server 2022, the API, the frontend, an nginx reverse proxy with automatic HTTPS, and (optionally) a DuckDNS updater.
+This starts SQL Server 2022 **and** PostgreSQL 16 (each with a persisted volume), the API, the frontend, an nginx reverse proxy with automatic HTTPS, and (optionally) a DuckDNS updater. The API targets SQL Server by default; set `DATABASE_PROVIDER=PostgreSQL` in `.env` to switch to the bundled PostgreSQL service. Both Hangfire storage backends are created automatically in the selected database.
 
 ### Key commands
 
 | Task | Command |
 |---|---|
 | Run API (dev) | `dotnet run --launch-profile http` |
-| Apply migrations | `dotnet ef database update` (from `FarmClaim/FarmClaim.API`) |
+| Apply migrations (SQL Server) | `dotnet ef database update --project FarmClaim/FarmClaim.Infrastructure --startup-project FarmClaim/FarmClaim.Infrastructure` |
+| Apply migrations (PostgreSQL) | `dotnet ef database update --project FarmClaim/FarmClaim.Migrations.PostgreSql --startup-project FarmClaim/FarmClaim.Migrations.PostgreSql` |
+| Add SQL Server migration | `dotnet ef migrations add <Name> --project FarmClaim/FarmClaim.Infrastructure --startup-project FarmClaim/FarmClaim.Infrastructure --output-dir Migrations` |
+| Add PostgreSQL migration | `dotnet ef migrations add <Name> --project FarmClaim/FarmClaim.Migrations.PostgreSql --startup-project FarmClaim/FarmClaim.Migrations.PostgreSql --output-dir Migrations` |
+| Run tests | `dotnet test FarmClaim/FarmClaim.Tests/FarmClaim.Tests.csproj` |
 | Run frontend | `npm run dev` |
 | Build frontend | `npm run build` |
 | Lint frontend | `npm run lint` |
@@ -294,8 +325,19 @@ This starts SQL Server 2022, the API, the frontend, an nginx reverse proxy with 
 Sample `.env` file for the root of the repository (used by `docker-compose.yml`):
 
 ```bash
+# ── Database provider ───────────────────────
+# SqlServer (default) or PostgreSQL
+DATABASE_PROVIDER=SqlServer
+
 # ── SQL Server ──────────────────────────────
 SA_PASSWORD=ChangeMe_StrongPassword_123!
+
+# ── PostgreSQL (used when DATABASE_PROVIDER=PostgreSQL) ──
+POSTGRES_USER=farmclaim
+POSTGRES_PASSWORD=ChangeMe_StrongPassword_123!
+POSTGRES_DB=farmclaim
+# For Neon or any external PostgreSQL, override the connection string instead:
+# ConnectionStrings__PostgreSql=Host=ep-xxxx.region.aws.neon.tech;Database=neondb;Username=...;Password=...;SSL Mode=Require;
 
 # ── Security ────────────────────────────────
 JWT_SECRET=change-me-to-a-random-string-of-at-least-32-chars
@@ -470,7 +512,18 @@ Content-Type: application/json
 
 ## Testing
 
-No automated test suite is committed to this repository yet. The codebase is structured to make testing straightforward later (Clean Architecture layering, dependency-injected interfaces in `FarmClaim.Application`, and MediatR pipeline behaviors). Adding xUnit integration/unit tests against the Application layer is the top priority in [Future Improvements](#future-improvements) — test coverage is **not** claimed here.
+```bash
+# Unit tests (EF InMemory) - always run
+dotnet test FarmClaim/FarmClaim.Tests/FarmClaim.Tests.csproj
+
+# Full suite including real SQL Server + PostgreSQL integration tests
+export FARMCLAIM_TEST_SQLSERVER="Server=localhost,1433;Database=master;User Id=sa;Password=...;TrustServerCertificate=True;Encrypt=False;"
+export FARMCLAIM_TEST_POSTGRES="Host=localhost;Port=5432;Database=farmclaim;Username=farmclaim;Password=...;"
+export FARMCLAIM_REQUIRE_INTEGRATION_TESTS=1
+dotnet test FarmClaim/FarmClaim.Tests/FarmClaim.Tests.csproj
+```
+
+The integration suite creates throwaway databases for both engines, applies each provider's real EF Core migrations, and exercises the audit interceptor, type mappings (DateTime/decimal/Guid/long JSON), filtered indexes, transactions, optimistic concurrency, provider-sensitive LINQ handlers (dashboard, searches), auth/refresh tokens, payment verification/webhooks, maintenance jobs, and Hangfire storage (background processing, retries, recurring jobs). Without the two test connection strings the integration tests are skipped; `FARMCLAIM_REQUIRE_INTEGRATION_TESTS=1` fails instead of skipping so CI cannot silently miss a provider.
 
 ---
 
@@ -492,7 +545,7 @@ A GitHub Actions workflow (`.github/workflows/deploy.yml`) runs on every push to
 
 - `nginx-proxy` + `acme-companion` → reverse proxy with automatic **Let's Encrypt** certificates.
 - Frontend + backend app containers.
-- **SQL Server 2022** with a persisted volume.
+- **SQL Server 2022** and **PostgreSQL 16**, each with a persisted volume. Select one with `DATABASE_PROVIDER` (default `SqlServer`).
 - Optional **DuckDNS** container for dynamic-DNS hosts.
 
 ---
@@ -511,7 +564,7 @@ The engineering decisions this project demonstrates:
 - **Architecture & design**
   - Clean Architecture with **CQRS + MediatR**, plus `ValidationBehavior` and `LoggingBehavior` pipeline concerns kept out of controllers.
   - **Unit-of-Work + domain-driven entities** with string-based progress states (weather/AI) for idempotent retries.
-  - **24 additive EF Core migrations** evolving the schema through the project's lifecycle.
+  - Existing SQL Server migration history preserved; a separate PostgreSQL migration set lives in `FarmClaim.Migrations.PostgreSql` (database selection is config-only via `DatabaseProvider`).
 - **Reliability & background processing**
   - **Hangfire jobs** with `AutomaticRetry` backoff and `DisableConcurrentExecution` locks for Gemini processing; failed jobs are marked `Failed` (not rethrown) so an admin can re-process instead of wedging the queue.
   - **Polly retry/backoff** (with 429 handling) around all external HTTP calls.

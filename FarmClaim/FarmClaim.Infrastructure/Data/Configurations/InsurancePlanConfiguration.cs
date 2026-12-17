@@ -34,9 +34,9 @@ namespace FarmClaim.Infrastructure.Data.Configurations
             b.Property(p => p.PolicyDurationMonths).IsRequired();
             b.Property(p => p.IsActive).IsRequired().HasDefaultValue(true);
 
+            // Unique index is filtered per provider in ApplicationDbContext.OnModelCreating.
             b.HasIndex(p => p.Name)
-                .IsUnique()
-                .HasFilter("[IsDeleted] = 0");
+                .IsUnique();
 
             b.HasIndex(p => p.CropType);
             b.HasIndex(p => p.IsActive);

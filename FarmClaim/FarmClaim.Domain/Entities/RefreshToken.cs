@@ -14,7 +14,6 @@ namespace FarmClaim.Domain.Entities
 
         [Required]
         [MaxLength(500)]
-        [Column(TypeName = "nvarchar(500)")]
         public string Token { get; set; } = string.Empty;
 
         [Required]
@@ -25,11 +24,9 @@ namespace FarmClaim.Domain.Entities
         public DateTime? RevokedAt { get; set; }
 
         [MaxLength(50)]
-        [Column(TypeName = "nvarchar(50)")]
         public string? ReplacedByToken { get; set; }
 
         [MaxLength(100)]
-        [Column(TypeName = "nvarchar(100)")]
         public string? ReasonRevoked { get; set; }
     }
 }

@@ -21,9 +21,6 @@ namespace FarmClaim.Infrastructure.Data.Configurations
             b.Property(a => a.Description).HasMaxLength(1000);
             b.Property(a => a.ChangedColumns).HasMaxLength(2000);
 
-            b.Property(a => a.OldValues).HasColumnType("nvarchar(max)");
-            b.Property(a => a.NewValues).HasColumnType("nvarchar(max)");
-
             // Indexes for fast querying
             b.HasIndex(a => a.Timestamp);
             b.HasIndex(a => a.UserId);

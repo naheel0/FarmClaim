@@ -4,10 +4,12 @@ using FarmClaim.Application.Common.Behaviors;
 using FarmClaim.Application.Common.Interfaces;
 using FarmClaim.Application.Common.Services;
 using FarmClaim.Infrastructure.Data;
+using FarmClaim.Infrastructure.Data.Database;
 using FarmClaim.Infrastructure.JWT;
 using FarmClaim.Infrastructure.Services;
 using FluentValidation;
 using Hangfire;
+using Hangfire.PostgreSql;
 using MediatR;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.CookiePolicy;
@@ -28,8 +30,9 @@ var builder = WebApplication.CreateBuilder(args);
 // ============================================
 builder.WebHost.UseSentry(o =>
 {
-    // DSN comes from the environment only. Sentry disables itself when DSN is null.
-    o.Dsn = Environment.GetEnvironmentVariable("SENTRY_DSN");
+    // DSN comes from the environment only. Empty string disables Sentry when unset
+    // (passing null makes Sentry.AspNetCore throw during host build).
+    o.Dsn = Environment.GetEnvironmentVariable("SENTRY_DSN") ?? string.Empty;
     o.Environment = builder.Environment.EnvironmentName;
     o.TracesSampleRate = 0.1;
     // No PII to a third party without an explicit privacy basis.
@@ -39,19 +42,14 @@ builder.WebHost.UseSentry(o =>
 
 // ============================================
 // DATABASE (with Audit Interceptor)
+// DatabaseProvider = SqlServer (default) | PostgreSQL
 // ============================================
+var databaseProvider = builder.Configuration.GetProvider();
+var databaseConnectionString = builder.Configuration.GetConnectionString(databaseProvider);
+
 builder.Services.AddDbContext<ApplicationDbContext>((sp, options) =>
 {
-    options.UseSqlServer(
-        builder.Configuration.GetConnectionString("DefaultConnection"),
-        b => b.MigrationsAssembly(typeof(ApplicationDbContext).Assembly.FullName)
-              // Azure SQL transient faults (gateway failovers, deadlocks, throttling) get
-              // retried instead of surfacing as 500s. Safe because UnitOfWork wraps its
-              // transactions in CreateExecutionStrategy, which this requires.
-              .EnableRetryOnFailure(
-                  maxRetryCount: 3,
-                  maxRetryDelay: TimeSpan.FromSeconds(10),
-                  errorNumbersToAdd: null));
+    options.ConfigureFarmClaimDatabase(databaseProvider, databaseConnectionString);
 
     // Register the audit interceptor (Task #7)
     var auditInterceptor = sp.GetRequiredService<ISaveChangesInterceptor>();
@@ -243,25 +241,45 @@ builder.Services.AddAuthorization();
 // ============================================
 // HANGFIRE BACKGROUND JOBS
 // ============================================
-builder.Services.AddHangfire(config => config
-    .UseSimpleAssemblyNameTypeSerializer()
-    .UseRecommendedSerializerSettings()
-    .UseSqlServerStorage(
-        builder.Configuration.GetConnectionString("DefaultConnection"),
-        new Hangfire.SqlServer.SqlServerStorageOptions
-        {
-            CommandBatchMaxTimeout = TimeSpan.FromMinutes(5),
-            SlidingInvisibilityTimeout = TimeSpan.FromMinutes(10),   // H5: increase for long Gemini jobs
-            // ponytail: was 15s. SQL Database serverless bills by vCore-second and only
-            // auto-pauses after 1h of NO activity — a 15s poll keeps it awake 24/7 and
-            // burns the 100k free vCore-seconds with zero users. Recurring jobs fire at
-            // most hourly, so 60s costs nothing. Drop to 15s only if latency-sensitive
-            // queued jobs matter more than SQL idle spend.
-            QueuePollInterval = TimeSpan.FromMinutes(1),
-            UseRecommendedIsolationLevel = true,
-            // SchemaName = "hangfire" — requires CREATE SCHEMA permission on Azure SQL
-            // Reverted: Azure Container Apps user doesn't have permission to create schemas
-        }));
+builder.Services.AddHangfire(config =>
+{
+    config
+        .UseSimpleAssemblyNameTypeSerializer()
+        .UseRecommendedSerializerSettings();
+
+    if (databaseProvider == DatabaseProvider.PostgreSql)
+    {
+        config.UsePostgreSqlStorage(
+            options => options.UseNpgsqlConnection(databaseConnectionString),
+            new PostgreSqlStorageOptions
+            {
+                SchemaName = "hangfire",
+                PrepareSchemaIfNecessary = true,
+                // ponytail: 60s poll keeps Neon's serverless compute from being woken
+                // every 15s with zero users; recurring jobs fire at most hourly.
+                QueuePollInterval = TimeSpan.FromMinutes(1)
+            });
+    }
+    else
+    {
+        config.UseSqlServerStorage(
+            databaseConnectionString,
+            new Hangfire.SqlServer.SqlServerStorageOptions
+            {
+                CommandBatchMaxTimeout = TimeSpan.FromMinutes(5),
+                SlidingInvisibilityTimeout = TimeSpan.FromMinutes(10),   // H5: increase for long Gemini jobs
+                // ponytail: was 15s. SQL Database serverless bills by vCore-second and only
+                // auto-pauses after 1h of NO activity — a 15s poll keeps it awake 24/7 and
+                // burns the 100k free vCore-seconds with zero users. Recurring jobs fire at
+                // most hourly, so 60s costs nothing. Drop to 15s only if latency-sensitive
+                // queued jobs matter more than SQL idle spend.
+                QueuePollInterval = TimeSpan.FromMinutes(1),
+                UseRecommendedIsolationLevel = true,
+                // SchemaName = "hangfire" — requires CREATE SCHEMA permission on Azure SQL
+                // Reverted: Azure Container Apps user doesn't have permission to create schemas
+            });
+    }
+});
 
 builder.Services.AddHangfireServer();
 builder.Services.AddScoped<FarmClaim.Infrastructure.Jobs.ClaimBackgroundJobService>();
@@ -574,5 +592,6 @@ RecurringJob.AddOrUpdate<FarmClaim.Infrastructure.Jobs.MaintenanceJobs>(
 
 Console.WriteLine("Recurring jobs scheduled: expire-policies, cleanup-tokens, expiry-reminder, cancel-stale-policies, cancel-overdue, purge-audit-logs");
 
+Console.WriteLine($"[STARTUP] DatabaseProvider => {databaseProvider}");
 Console.WriteLine("FarmClaim API starting...");
 await app.RunAsync();

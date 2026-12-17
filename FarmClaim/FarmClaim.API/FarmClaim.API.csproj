@@ -27,5 +27,6 @@
   <ItemGroup>
     <ProjectReference Include="..\FarmClaim.Application\FarmClaim.Application.csproj" />
     <ProjectReference Include="..\FarmClaim.Infrastructure\FarmClaim.Infrastructure.csproj" />
+    <ProjectReference Include="..\FarmClaim.Migrations.PostgreSql\FarmClaim.Migrations.PostgreSql.csproj" />
   </ItemGroup>
 </Project>

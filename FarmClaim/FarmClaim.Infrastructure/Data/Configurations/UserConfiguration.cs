@@ -17,7 +17,7 @@ namespace FarmClaim.Infrastructure.Data.Configurations
             b.Property(u => u.PasswordHash).IsRequired().HasMaxLength(500);
             b.Property(u => u.FirstName).IsRequired().HasMaxLength(100);
             b.Property(u => u.LastName).IsRequired().HasMaxLength(100);
-            b.Property(u => u.Role).IsRequired().HasConversion<string>();
+            b.Property(u => u.Role).IsRequired().HasConversion<string>().HasMaxLength(20);
 
             // === NEW: UserStatus configuration ===
             b.Property(u => u.Status)

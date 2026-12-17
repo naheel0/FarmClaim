@@ -3,5 +3,6 @@
   <Project Path="FarmClaim.API/FarmClaim.API.csproj" />
   <Project Path="FarmClaim.Application/FarmClaim.Application.csproj" />
   <Project Path="FarmClaim.Infrastructure/FarmClaim.Infrastructure.csproj" />
+  <Project Path="FarmClaim.Migrations.PostgreSql/FarmClaim.Migrations.PostgreSql.csproj" />
   <Project Path="FarmClaim.Tests/FarmClaim.Tests.csproj" />
 </Solution>

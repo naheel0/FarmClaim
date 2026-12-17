@@ -29,10 +29,8 @@ namespace FarmClaim.Domain.Entities
         [MaxLength(100)]
         public string? EntityId { get; set; }
 
-        [Column(TypeName = "nvarchar(max)")]
         public string? OldValues { get; set; }
 
-        [Column(TypeName = "nvarchar(max)")]
         public string? NewValues { get; set; }
 
         [MaxLength(2000)]

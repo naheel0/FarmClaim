@@ -65,27 +65,23 @@ namespace FarmClaim.Domain.Entities
         [MaxLength(100)]
         public string? PaymentReference { get; set; }
 
-        // AI & Weather (your existing fields — unchanged)
-        [Column(TypeName = "nvarchar(max)")]
+        // AI & Weather (long-form text: nvarchar(max) on SQL Server, text on PostgreSQL)
         public string? WeatherSnapshot { get; set; }
 
-        [Column(TypeName = "nvarchar(max)")]
         public string? AIAnalysisResult { get; set; }
 
-        // Tracks when AI analysis was last completed — used to prevent redundant analysis on new image uploads
+        // Tracks when AI analysis was last completed - used to prevent redundant analysis on new image uploads
         public DateTime? AIAnalysisUpdatedAt { get; set; }
 
         // Structured verification state (PROD): distinguishes pending / completed / failed / needs-input
         [MaxLength(30)]
         public string? WeatherStatus { get; set; }
 
-        [Column(TypeName = "nvarchar(max)")]
         public string? WeatherErrorMessage { get; set; }
 
         [MaxLength(30)]
         public string? AIAnalysisStatus { get; set; }
 
-        [Column(TypeName = "nvarchar(max)")]
         public string? AIErrorMessage { get; set; }
 
         public virtual ICollection<ClaimImage> Images { get; set; } = new List<ClaimImage>();

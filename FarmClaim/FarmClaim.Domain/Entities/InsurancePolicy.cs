@@ -81,7 +81,7 @@ namespace FarmClaim.Domain.Entities
         [Column(TypeName = "decimal(18, 2)")]
         public decimal? InstallmentAmount { get; set; }
 
-        [Timestamp]
+        // Concurrency token: SQL Server rowversion, PostgreSQL bytea token (configured per provider).
         public byte[] RowVersion { get; set; } = Array.Empty<byte>();
 
         public virtual ICollection<Claim> Claims { get; set; } = new List<Claim>();

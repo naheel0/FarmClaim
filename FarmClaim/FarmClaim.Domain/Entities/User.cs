@@ -10,39 +10,32 @@ namespace FarmClaim.Domain.Entities
         [Required]
         [EmailAddress]
         [MaxLength(256)]
-        [Column(TypeName = "nvarchar(256)")]
         public string Email { get; set; } = string.Empty;
 
         [Required]
         [MinLength(6)]
         [MaxLength(500)]
-        [Column(TypeName = "nvarchar(500)")]
         public string PasswordHash { get; set; } = string.Empty;
 
         [Required]
         [MaxLength(100)]
-        [Column(TypeName = "nvarchar(100)")]
         public string FirstName { get; set; } = string.Empty;
 
         [Required]
         [MaxLength(100)]
-        [Column(TypeName = "nvarchar(100)")]
         public string LastName { get; set; } = string.Empty;
 
         [Phone]
         [MaxLength(20)]
-        [Column(TypeName = "nvarchar(20)")]
         public string? PhoneNumber { get; set; }
 
         [Required]
-        [Column(TypeName = "nvarchar(20)")]
         public UserRole Role { get; set; } = UserRole.Farmer;
 
         public DateTime? LastLoginAt { get; set; }
 
         // === User Status (suspend/block/reactivate) ===
         [Required]
-        [Column(TypeName = "nvarchar(20)")]
         public UserStatus Status { get; set; } = UserStatus.Active;
 
         public DateTime? StatusChangedAt { get; set; }

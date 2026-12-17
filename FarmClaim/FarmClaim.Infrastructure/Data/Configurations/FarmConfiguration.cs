@@ -27,8 +27,8 @@ namespace FarmClaim.Infrastructure.Data.Configurations
             builder.Property(f => f.Latitude);
             builder.Property(f => f.Longitude);
 
-            builder.Property(f => f.LocationGeoJson)
-                .IsUnicode(false);
+            // LocationGeoJson is long-form text (nvarchar(max) on SQL Server, text on PostgreSQL).
+            builder.Property(f => f.LocationGeoJson);
 
             builder.Property(f => f.IsActive)
                 .IsRequired();

@@ -25,7 +25,7 @@ FarmClaim is an AI-powered crop insurance and claim management platform that dig
 - **ASP.NET Core 8** (C#) Web API
 - **Clean Architecture** (Domain / Application / Infrastructure / API)
 - **MediatR** + **CQRS** with **FluentValidation**
-- **EF Core 8** + **SQL Server 2022**
+- **EF Core 8** + **SQL Server 2022** or **PostgreSQL (Neon)** — selected via `DatabaseProvider` config (`SqlServer` default / `PostgreSQL`), with separate migration sets for each provider
 - **Hangfire** (background jobs)
 - **SignalR** (real-time push)
 
@@ -92,7 +92,7 @@ FarmClaim/
 
 ### Prerequisites
 - .NET SDK 8
-- SQL Server (or LocalDB)
+- SQL Server (or LocalDB) or PostgreSQL 14+ (including Neon)
 - Node.js 20+
 - Docker + Docker Compose (optional)
 
@@ -100,9 +100,24 @@ FarmClaim/
 ```bash
 cd FarmClaim/FarmClaim.API
 dotnet restore
-dotnet ef database update
+# SQL Server migrations (default)
+dotnet ef database update --project ../FarmClaim.Infrastructure --startup-project ../FarmClaim.Infrastructure
+# PostgreSQL migrations (when DatabaseProvider=PostgreSQL)
+# dotnet ef database update --project ../FarmClaim.Migrations.PostgreSql --startup-project ../FarmClaim.Migrations.PostgreSql
 dotnet run --launch-profile http   # API at http://localhost:5161
 ```
+
+Database selection is configuration-only:
+```bash
+# SQL Server (default)
+DatabaseProvider=SqlServer
+ConnectionStrings__DefaultConnection="Server=...;Database=FarmClaimDb;..."
+
+# PostgreSQL / Neon
+DatabaseProvider=PostgreSQL
+ConnectionStrings__PostgreSql="Host=...;Database=...;Username=...;Password=...;SSL Mode=Require;"
+```
+See `DATABASE_COMPATIBILITY.md` for the compatibility report and Neon deployment notes.
 
 ### Frontend Setup
 ```bash
@@ -116,6 +131,7 @@ npm run dev                         # Frontend at http://localhost:3000
 ```bash
 # Create .env at repo root with all secrets, then:
 docker compose up -d --build
+# Both SQL Server and PostgreSQL services start; select with DATABASE_PROVIDER=PostgreSQL
 ```
 
 ---
@@ -125,7 +141,10 @@ docker compose up -d --build
 ### Backend / Docker (.env at repo root)
 | Variable | Description |
 |---|---|
+| `DATABASE_PROVIDER` | `SqlServer` (default) or `PostgreSQL` |
 | `SA_PASSWORD` | SQL Server password |
+| `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB` | PostgreSQL container credentials/database |
+| `ConnectionStrings__DefaultConnection` / `ConnectionStrings__PostgreSql` | Override connection string (e.g. Neon) |
 | `JWT_SECRET` | At least 32 characters |
 | `GEMINI_API_KEY` | Google Gemini Vision API key |
 | `CLOUDINARY_CLOUD_NAME` | Cloudinary cloud name |
@@ -150,7 +169,9 @@ docker compose up -d --build
 | Task | Command |
 |---|---|
 | Run API (dev) | `dotnet run --launch-profile http` |
-| Apply migrations | `dotnet ef database update` |
+| Apply migrations (SQL Server) | `dotnet ef database update --project FarmClaim/FarmClaim.Infrastructure --startup-project FarmClaim/FarmClaim.Infrastructure` |
+| Apply migrations (PostgreSQL) | `dotnet ef database update --project FarmClaim/FarmClaim.Migrations.PostgreSql --startup-project FarmClaim/FarmClaim.Migrations.PostgreSql` |
+| Run tests (unit + dual-provider integration) | `dotnet test FarmClaim/FarmClaim.Tests/FarmClaim.Tests.csproj` |
 | Run frontend dev | `npm run dev` |
 | Build frontend | `npm run build` |
 | Lint frontend | `npm run lint` |

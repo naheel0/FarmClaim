@@ -62,7 +62,9 @@ services:
       - CLIENT_MAX_BODY_SIZE=50m
       - ASPNETCORE_ENVIRONMENT=Development
       - ASPNETCORE_URLS=http://+:5161
+      - DatabaseProvider=${DATABASE_PROVIDER:-SqlServer}
       - ConnectionStrings__DefaultConnection=Server=sqlserver,1433;Database=FarmClaimDb;User Id=sa;Password=${SA_PASSWORD};TrustServerCertificate=True;Encrypt=False;
+      - ConnectionStrings__PostgreSql=Host=postgres;Port=5432;Database=${POSTGRES_DB:-farmclaim};Username=${POSTGRES_USER:-farmclaim};Password=${POSTGRES_PASSWORD:-farmclaim}
       - JWT_SECRET=${JWT_SECRET}
       - Jwt__Issuer=FarmClaim
       - Jwt__Audience=FarmClaimApp
@@ -89,6 +91,8 @@ services:
     depends_on:
       sqlserver:
         condition: service_started
+      postgres:
+        condition: service_started
 
   sqlserver:
     image: mcr.microsoft.com/mssql/server:2022-latest
@@ -98,6 +102,20 @@ services:
       - MSSQL_PID=Developer
     volumes:
       - sqldata:/var/opt/mssql
+    restart: unless-stopped
+    networks:
+      - farmclaim-net
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      - POSTGRES_USER=${POSTGRES_USER:-farmclaim}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-farmclaim}
+      - POSTGRES_DB=${POSTGRES_DB:-farmclaim}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
     restart: unless-stopped
     networks:
       - farmclaim-net
@@ -118,6 +136,7 @@ volumes:
   html:
   acme:
   sqldata:
+  pgdata:
 
 networks:
   farmclaim-net:

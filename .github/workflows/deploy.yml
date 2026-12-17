@@ -15,6 +15,38 @@ jobs:
   # ponytail: project path, not the solution - SDK 8 on this runner can't read .slnx.
   test:
     runs-on: ubuntu-latest
+    services:
+      sqlserver:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: "Y"
+          MSSQL_SA_PASSWORD: "FarmClaim_CI_Pass1!"
+          MSSQL_PID: Developer
+        ports:
+          - 1433:1433
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P 'FarmClaim_CI_Pass1!' -C -Q 'SELECT 1' || exit 1"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 12
+          --health-start-period 20s
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: farmclaim
+          POSTGRES_PASSWORD: "FarmClaim_CI_Pass1"
+          POSTGRES_DB: farmclaim
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U farmclaim"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      FARMCLAIM_TEST_SQLSERVER: "Server=localhost,1433;Database=master;User Id=sa;Password=FarmClaim_CI_Pass1!;TrustServerCertificate=True;Encrypt=False;"
+      FARMCLAIM_TEST_POSTGRES: "Host=localhost;Port=5432;Database=farmclaim;Username=farmclaim;Password=FarmClaim_CI_Pass1;"
+      FARMCLAIM_REQUIRE_INTEGRATION_TESTS: "1"
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -24,7 +56,7 @@ jobs:
         with:
           dotnet-version: 8.0.x
 
-      - name: Run tests
+      - name: Run tests (unit + SQL Server + PostgreSQL integration)
         run: dotnet test FarmClaim/FarmClaim.Tests/FarmClaim.Tests.csproj -c Release --nologo
 
   deploy-backend:

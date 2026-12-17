@@ -29,7 +29,6 @@ namespace FarmClaim.Domain.Entities
 
         public double? Longitude { get; set; }
 
-        [Column(TypeName = "nvarchar(max)")]
         public string? LocationGeoJson { get; set; }
 
         // FIXED: Added IsActive property

@@ -13,7 +13,7 @@ namespace FarmClaim.Infrastructure.Data.Configurations
 
             b.Property(w => w.EventId).IsRequired().HasMaxLength(100);
             b.Property(w => w.EventType).IsRequired().HasMaxLength(50);
-            b.Property(w => w.Payload).HasColumnType("nvarchar(max)");
+            b.Property(w => w.Payload);
             b.Property(w => w.OrderId).HasMaxLength(200);
             b.Property(w => w.PaymentId).HasMaxLength(100);
             b.Property(w => w.ProcessingError).HasMaxLength(500);

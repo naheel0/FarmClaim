@@ -49,7 +49,6 @@ namespace FarmClaim.Infrastructure.Data.Configurations
                 .OnDelete(DeleteBehavior.Restrict);
 
             b.Property(p => p.InsurancePlanId)
-                .HasColumnType("uniqueidentifier")
                 .IsRequired(false);
 
             b.HasIndex(p => p.InsurancePlanId);
@@ -61,13 +60,12 @@ namespace FarmClaim.Infrastructure.Data.Configurations
                 .OnDelete(DeleteBehavior.Restrict);
 
             b.Property(p => p.RenewedFromPolicyId)
-                .HasColumnType("uniqueidentifier")
                 .IsRequired(false);
 
             b.HasIndex(p => p.RenewedFromPolicyId);
 
-            // Optimistic concurrency
-            b.Property(p => p.RowVersion).IsRowVersion();
+            // Optimistic concurrency: RowVersion is configured per provider in
+            // ApplicationDbContext.OnModelCreating (rowversion on SQL Server, bytea token on PostgreSQL).
 
             // Payments relationship
             b.HasMany(p => p.Payments)

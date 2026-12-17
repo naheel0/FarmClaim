@@ -45,8 +45,21 @@ namespace FarmClaim.Application.Features.Claims.Queries.GetMyClaims
             if (!string.IsNullOrWhiteSpace(request.SearchTerm))
             {
                 var term = request.SearchTerm.Trim().ToLower();
+
+                // Pre-parse a matching incident type instead of calling .ToString() inside
+                // the LINQ expression - EF Core cannot translate enum ToString().
+                IncidentType? matchedIncidentType = null;
+                foreach (IncidentType t in Enum.GetValues<IncidentType>())
+                {
+                    if (t.ToString().ToLower().Contains(term))
+                    {
+                        matchedIncidentType = t;
+                        break;
+                    }
+                }
+
                 queryable = queryable.Where(c =>
-                    c.IncidentType.ToString().ToLower().Contains(term) ||
+                    (matchedIncidentType != null && c.IncidentType == matchedIncidentType) ||
                     (c.Description != null && c.Description.ToLower().Contains(term)) ||
                     (c.DamageDescription != null && c.DamageDescription.ToLower().Contains(term)) ||
                     (c.Policy != null && c.Policy.PolicyNumber.ToLower().Contains(term)) ||

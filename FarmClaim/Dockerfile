@@ -6,6 +6,7 @@ COPY FarmClaim.API/*.csproj FarmClaim.API/
 COPY FarmClaim.Application/*.csproj FarmClaim.Application/
 COPY FarmClaim.Domain/*.csproj FarmClaim.Domain/
 COPY FarmClaim.Infrastructure/*.csproj FarmClaim.Infrastructure/
+COPY FarmClaim.Migrations.PostgreSql/*.csproj FarmClaim.Migrations.PostgreSql/
 RUN dotnet restore FarmClaim.API/FarmClaim.API.csproj
 
 COPY . .
