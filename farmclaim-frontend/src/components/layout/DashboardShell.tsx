@@ -59,7 +59,7 @@ export function DashboardShell({
   brandLabel: string;
   brandSub: string;
   children: React.ReactNode;
-  variant?: "classic" | "farmer";
+  variant?: "classic" | "farmer" | "console";
 }) {
   const { route, navigate } = useApp();
   const currentPath = route.path;
@@ -73,7 +73,7 @@ export function DashboardShell({
     }
   }, [currentPath, navigate]);
 
-  if (variant === "farmer") {
+  if (variant === "farmer" || variant === "console") {
     return (
       <FarmerShell navItems={navItems} brandLabel={brandLabel} brandSub={brandSub}>
         {children}
@@ -398,6 +398,7 @@ function FarmerShell({
   const fullName =
     [user?.firstName, user?.lastName].filter(Boolean).join(" ") || "Farmer";
   const roleLabel = user?.role === "Admin" ? "Administrator" : brandSub;
+  const isAdmin = user?.role === "Admin";
 
   return (
     <div className="fc-console min-h-screen lg:p-4 xl:p-5">
@@ -522,7 +523,7 @@ function FarmerShell({
                             key={`${n.claimId}-${n.timestamp}-${i}`}
                             onSelect={() => {
                               markAsRead(i);
-                              if (n.claimId) navigate(`/dashboard/claims/${n.claimId}`);
+                              if (n.claimId) navigate(isAdmin ? "/admin/claims" : `/dashboard/claims/${n.claimId}`);
                             }}
                             className={cn(
                               "flex cursor-pointer items-start gap-3 rounded-xl px-3 py-2.5 text-left outline-none data-highlighted:bg-emerald-50",
@@ -562,24 +563,40 @@ function FarmerShell({
                   </MenuContent>
                 </Menu>
 
-                <button
-                  type="button"
-                  onClick={() => navigate("/dashboard/profile")}
-                  aria-label="Open your profile"
-                  className="flex items-center gap-2.5 rounded-full p-1 pr-1 text-left transition-colors hover:bg-black/[0.035] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/50 md:pr-3"
-                >
-                  <Avatar className="grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-full bg-emerald-100 text-emerald-800">
-                    <AvatarFallback className="flex h-full w-full items-center justify-center text-xs font-semibold">
-                      {initials(user?.firstName, user?.lastName)}
-                    </AvatarFallback>
-                  </Avatar>
-                  <span className="hidden md:block">
-                    <span className="block text-xs font-semibold leading-tight">{fullName}</span>
-                    <span className="block max-w-[160px] truncate text-[11px] leading-tight text-black/45">
-                      {user?.email}
+                {isAdmin ? (
+                  <div className="flex items-center gap-2.5 p-1 pr-1 md:pr-3">
+                    <Avatar className="grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-full bg-emerald-100 text-emerald-800">
+                      <AvatarFallback className="flex h-full w-full items-center justify-center text-xs font-semibold">
+                        {initials(user?.firstName, user?.lastName)}
+                      </AvatarFallback>
+                    </Avatar>
+                    <span className="hidden md:block">
+                      <span className="block text-xs font-semibold leading-tight">{fullName}</span>
+                      <span className="block max-w-[160px] truncate text-[11px] leading-tight text-black/45">
+                        {user?.email}
+                      </span>
                     </span>
-                  </span>
-                </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => navigate("/dashboard/profile")}
+                    aria-label="Open your profile"
+                    className="flex items-center gap-2.5 rounded-full p-1 pr-1 text-left transition-colors hover:bg-black/[0.035] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/50 md:pr-3"
+                  >
+                    <Avatar className="grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-full bg-emerald-100 text-emerald-800">
+                      <AvatarFallback className="flex h-full w-full items-center justify-center text-xs font-semibold">
+                        {initials(user?.firstName, user?.lastName)}
+                      </AvatarFallback>
+                    </Avatar>
+                    <span className="hidden md:block">
+                      <span className="block text-xs font-semibold leading-tight">{fullName}</span>
+                      <span className="block max-w-[160px] truncate text-[11px] leading-tight text-black/45">
+                        {user?.email}
+                      </span>
+                    </span>
+                  </button>
+                )}
               </div>
             </div>
           </header>
@@ -617,6 +634,7 @@ function FarmerSidebar({
   onNavigate: (p: string) => void;
   onLogout: () => void;
 }) {
+  const isAdmin = user?.role === "Admin";
   return (
     <div className="flex h-full min-h-0 flex-col">
       <button
@@ -636,7 +654,7 @@ function FarmerSidebar({
       <p className="mb-2 mt-8 px-2 text-[11px] font-medium uppercase tracking-[0.16em] text-black/35">
         Menu
       </p>
-      <nav aria-label="Farmer console" className="min-h-0 flex-1 space-y-1 overflow-y-auto">
+      <nav aria-label={isAdmin ? "Admin console" : "Farmer console"} className="min-h-0 flex-1 space-y-1 overflow-y-auto">
         {navItems.map((item) => {
           const isActive =
             currentPath === item.path ||
@@ -675,37 +693,53 @@ function FarmerSidebar({
           aria-hidden="true"
         />
         <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-emerald-200/80">
-          Crop cover
+          {isAdmin ? "Review queue" : "Crop cover"}
         </p>
         <p className="mt-1.5 text-sm font-medium leading-snug">
-          Protect your harvest against weather and pests.
+          {isAdmin
+            ? "Review, approve and pay farmer claims from one place."
+            : "Protect your harvest against weather and pests."}
         </p>
         <UiButton
           type="button"
-          onClick={() => onNavigate("/dashboard/claims/new")}
+          onClick={() => onNavigate(isAdmin ? "/admin/claims" : "/dashboard/claims/new")}
           className="mt-3.5 inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-full bg-white px-3.5 text-xs font-semibold text-[#0c5038] transition-colors hover:bg-emerald-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
         >
-          File a claim
+          {isAdmin ? "Review claims" : "File a claim"}
           <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
         </UiButton>
       </div>
 
       <div className="mt-4 border-t border-black/[0.05] pt-3">
-        <button
-          type="button"
-          onClick={() => onNavigate("/dashboard/profile")}
-          className="flex w-full items-center gap-3 rounded-2xl p-2 text-left transition-colors hover:bg-black/[0.035] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/50"
-        >
-          <Avatar className="grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-full bg-emerald-100 text-emerald-800">
-            <AvatarFallback className="flex h-full w-full items-center justify-center text-xs font-semibold">
-              {initials(user?.firstName, user?.lastName)}
-            </AvatarFallback>
-          </Avatar>
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-sm font-medium">{fullName}</span>
-            <span className="block truncate text-[11px] text-black/45">{roleLabel}</span>
-          </span>
-        </button>
+        {isAdmin ? (
+          <div className="flex w-full items-center gap-3 rounded-2xl p-2">
+            <Avatar className="grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-full bg-emerald-100 text-emerald-800">
+              <AvatarFallback className="flex h-full w-full items-center justify-center text-xs font-semibold">
+                {initials(user?.firstName, user?.lastName)}
+              </AvatarFallback>
+            </Avatar>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-medium">{fullName}</span>
+              <span className="block truncate text-[11px] text-black/45">{roleLabel}</span>
+            </span>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => onNavigate("/dashboard/profile")}
+            className="flex w-full items-center gap-3 rounded-2xl p-2 text-left transition-colors hover:bg-black/[0.035] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/50"
+          >
+            <Avatar className="grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-full bg-emerald-100 text-emerald-800">
+              <AvatarFallback className="flex h-full w-full items-center justify-center text-xs font-semibold">
+                {initials(user?.firstName, user?.lastName)}
+              </AvatarFallback>
+            </Avatar>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-medium">{fullName}</span>
+              <span className="block truncate text-[11px] text-black/45">{roleLabel}</span>
+            </span>
+          </button>
+        )}
         <button
           type="button"
           onClick={onLogout}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState, useRef, type ReactNode } from "react";
 import { useApp } from "@/lib/store";
 import { WeatherSnapshotCard } from "@/components/farmer/ClaimsPage";
 import {
@@ -10,7 +10,6 @@ import {
   Search,
   Users,
   ScrollText,
-  Shield,
   Plus,
   TrendingUp,
   Wallet,
@@ -31,23 +30,40 @@ import {
   Globe,
   User,
   ArrowRight,
-  Link,
-  Code,
+  ArrowLeft,
+  ChevronLeft,
+  ChevronRight,
+  Camera,
+  ShieldCheck,
+  FileClock,
+  ChartPie,
 } from "lucide-react";
+import { DashboardShell, type NavItem } from "@/components/layout/DashboardShell";
 import {
-  DashboardShell,
-  PageHeader,
-  CardStat,
-  type NavItem,
-} from "@/components/layout/DashboardShell";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+  CardHeading,
+  EmptyState,
+  FarmerPageHeader,
+  StatCard,
+  focusRing,
+  iconTile,
+  primaryButton,
+  softButton,
+  tileLabel,
+  tileSurface,
+} from "@/components/farmer/farmer-ui";
+import { IncidentIcon } from "@/components/shared/incident-icon";
+import {
+  SegmentedControl,
+  SegmentedControlIndicator,
+  SegmentedControlItem,
+} from "@ui-sdk/react/segmented-control";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
   Dialog,
   DialogContent,
@@ -116,11 +132,19 @@ const adminNav: NavItem[] = [
   { label: "Audit Logs", path: "/admin/audit", icon: ScrollText },
 ];
 
-const PIE_COLORS = ["#16a34a", "#f59e0b", "#0ea5e9", "#ef4444", "#22c55e", "#78716c"];
+const PIE_COLORS = ["#0c5038", "#f59e0b", "#0ea5e9", "#ef4444", "#22c55e", "#a8a29e"];
+
+function formatAxisINR(v: number): string {
+  if (v >= 10000000) return `₹${(v / 10000000).toFixed(1)}Cr`;
+  if (v >= 100000) return `₹${(v / 100000).toFixed(1)}L`;
+  if (v >= 1000) return `₹${(v / 1000).toFixed(0)}k`;
+  return `₹${v}`;
+}
 
 export function AdminDashboard() {
   return (
     <DashboardShell
+      variant="console"
       navItems={adminNav}
       brandLabel="FarmClaim"
       brandSub="Admin Console"
@@ -153,14 +177,19 @@ function AdminOverviewPage() {
 
   if (loading)
     return (
-      <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {Array.from({ length: 8 }).map((_, i) => (
-          <Skeleton key={i} className="h-32 rounded-xl" />
+          <Skeleton key={i} className="h-[8.75rem] rounded-[1.4rem]" />
         ))}
       </div>
     );
-  if (error) return <div className="text-rose-600 p-4 border rounded-lg bg-rose-50">Failed to load dashboard: {error}</div>;
-  if (!data) return <div>No dashboard data available.</div>;
+  if (error)
+    return (
+      <div className="rounded-2xl bg-rose-50 p-4 text-sm text-rose-700 ring-1 ring-rose-200/70">
+        Failed to load dashboard: {error}
+      </div>
+    );
+  if (!data) return <div className="text-sm text-black/45">No dashboard data available.</div>;
 
   const pieData = Object.entries(data.claimsByStatus).map(([name, value]) => ({
     name,
@@ -173,163 +202,189 @@ function AdminOverviewPage() {
 
   return (
     <div>
-      <PageHeader
+      <FarmerPageHeader
         title="Admin Dashboard"
         subtitle="Real-time overview of FarmClaim operations."
       />
 
-      <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <CardStat
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard
+          dark
           label="Total farmers"
           value={formatNumber(data.totalFarmers)}
+          note="Registered farmer accounts"
           icon={Users}
         />
-        <CardStat
+        <StatCard
           label="Active policies"
           value={formatNumber(data.policiesByStatus.Active ?? 0)}
+          note={`${formatNumber(data.pendingPolicies)} awaiting approval`}
           icon={FileText}
-          accent="amber"
         />
-        <CardStat
+        <StatCard
           label="Pending claims"
           value={formatNumber(data.pendingClaims)}
+          note="Awaiting review or payout"
           icon={Clock}
-          accent="rose"
         />
-        <CardStat
+        <StatCard
           label="Premium collected"
           value={formatINR(data.totalPremiumCollected)}
+          note="All-time premium income"
           icon={Wallet}
-          accent="blue"
         />
       </div>
 
-      <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 mt-4">
-        <CardStat label="Total farms" value={formatNumber(data.totalFarms)} icon={Sprout} />
-        <CardStat
+      <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard
+          label="Total farms"
+          value={formatNumber(data.totalFarms)}
+          note="Mapped across all farmers"
+          icon={Sprout}
+        />
+        <StatCard
           label="Total claims"
           value={formatNumber(data.totalClaims)}
+          note="Filed since launch"
           icon={ClipboardList}
-          accent="amber"
         />
-        <CardStat
+        <StatCard
           label="Claims paid out"
           value={formatINR(data.totalClaimsPaid)}
+          note="Disbursed to farmers"
           icon={IndianRupee}
-          accent="rose"
         />
-        <CardStat
+        <StatCard
           label="Pending policies"
           value={formatNumber(data.pendingPolicies)}
-          icon={FileText}
-          accent="blue"
+          note="Need approval or payment"
+          icon={FileClock}
         />
       </div>
 
-      <div className="grid lg:grid-cols-3 gap-6 mt-6">
+      <div className="mt-5 grid items-start gap-5 lg:grid-cols-3">
         {/* Premium & claims trend */}
         <Card className="lg:col-span-2">
-          <CardHeader>
-            <CardTitle className="font-serif">Claims &amp; approved payouts — 12 months</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <ResponsiveContainer width="100%" height={300}>
-              <AreaChart data={data.premiumTrend}>
-                <defs>
-                  <linearGradient id="adminG1" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#16a34a" stopOpacity={0.4} />
-                    <stop offset="95%" stopColor="#16a34a" stopOpacity={0} />
-                  </linearGradient>
-                  <linearGradient id="adminG2" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#ef4444" stopOpacity={0.4} />
-                    <stop offset="95%" stopColor="#ef4444" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e7e5e4" vertical={false} />
-                <XAxis dataKey="month" stroke="#78716c" fontSize={12} tickLine={false} axisLine={false} />
-                <YAxis stroke="#78716c" fontSize={12} tickLine={false} axisLine={false} tickFormatter={(v) => `₹${(v / 1000000).toFixed(0)}M`} />
-                <Tooltip
-                  contentStyle={{ background: "white", border: "1px solid #e7e5e4", borderRadius: 12, fontSize: 12 }}
-                  formatter={(v: number) => formatINR(v)}
-                />
-                <Legend wrapperStyle={{ fontSize: 12 }} />
-                <Area type="monotone" dataKey="premium" stroke="#16a34a" strokeWidth={2} fill="url(#adminG1)" name="Payout approved" />
-                <Area type="monotone" dataKey="claims" stroke="#ef4444" strokeWidth={2} fill="url(#adminG2)" name="Claims filed" />
-              </AreaChart>
-            </ResponsiveContainer>
+          <CardContent className="p-5 sm:p-6">
+            <CardHeading
+              icon={TrendingUp}
+              title="Claims & approved payouts"
+              subtitle="Last 12 months"
+            />
+            <div className="mt-5">
+              <ResponsiveContainer width="100%" height={300}>
+                <AreaChart data={data.premiumTrend}>
+                  <defs>
+                    <linearGradient id="adminG1" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#0c5038" stopOpacity={0.35} />
+                      <stop offset="95%" stopColor="#0c5038" stopOpacity={0} />
+                    </linearGradient>
+                    <linearGradient id="adminG2" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#f59e0b" stopOpacity={0.3} />
+                      <stop offset="95%" stopColor="#f59e0b" stopOpacity={0} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e7ece8" vertical={false} />
+                  <XAxis dataKey="month" stroke="#8a938d" fontSize={12} tickLine={false} axisLine={false} />
+                  <YAxis stroke="#8a938d" fontSize={12} tickLine={false} axisLine={false} tickFormatter={formatAxisINR} />
+                  <Tooltip
+                    contentStyle={{ background: "white", border: "1px solid #e7ece8", borderRadius: 14, fontSize: 12 }}
+                    formatter={(v: number) => formatINR(v)}
+                  />
+                  <Legend wrapperStyle={{ fontSize: 12 }} />
+                  <Area type="monotone" dataKey="premium" stroke="#0c5038" strokeWidth={2} fill="url(#adminG1)" name="Payout approved" />
+                  <Area type="monotone" dataKey="claims" stroke="#f59e0b" strokeWidth={2} fill="url(#adminG2)" name="Claims filed" />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
           </CardContent>
         </Card>
 
         {/* Claims by status */}
         <Card>
-          <CardHeader>
-            <CardTitle className="font-serif">Claims by status</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <ResponsiveContainer width="100%" height={220}>
-              <PieChart>
-                <Pie data={pieData} dataKey="value" nameKey="name" cx="50%" cy="50%" innerRadius={45} outerRadius={75} paddingAngle={3}>
-                  {pieData.map((_, i) => (
-                    <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]} />
-                  ))}
-                </Pie>
-                <Tooltip contentStyle={{ background: "white", border: "1px solid #e7e5e4", borderRadius: 12, fontSize: 12 }} />
-              </PieChart>
-            </ResponsiveContainer>
-            <div className="grid grid-cols-2 gap-2 mt-2 text-xs">
-              {pieData.map((d, i) => (
-                <div key={d.name} className="flex items-center gap-1.5">
-                  <span className="h-2.5 w-2.5 rounded-full" style={{ background: PIE_COLORS[i % PIE_COLORS.length] }} />
-                  <span className="text-muted-foreground">{d.name}:</span>
-                  <span className="font-semibold">{d.value}</span>
-                </div>
-              ))}
+          <CardContent className="p-5 sm:p-6">
+            <CardHeading
+              icon={ChartPie}
+              title="Claims by status"
+              subtitle="Workflow distribution"
+            />
+            <div className="mt-3">
+              <ResponsiveContainer width="100%" height={220}>
+                <PieChart>
+                  <Pie data={pieData} dataKey="value" nameKey="name" cx="50%" cy="50%" innerRadius={45} outerRadius={75} paddingAngle={3}>
+                    {pieData.map((_, i) => (
+                      <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]} />
+                    ))}
+                  </Pie>
+                  <Tooltip contentStyle={{ background: "white", border: "1px solid #e7ece8", borderRadius: 14, fontSize: 12 }} />
+                </PieChart>
+              </ResponsiveContainer>
+              <div className="mt-2 grid grid-cols-2 gap-2 text-xs">
+                {pieData.map((d, i) => (
+                  <div key={d.name} className="flex items-center gap-1.5">
+                    <span className="h-2.5 w-2.5 rounded-full" style={{ background: PIE_COLORS[i % PIE_COLORS.length] }} />
+                    <span className="text-black/45">{d.name}</span>
+                    <span className="ml-auto font-semibold">{d.value}</span>
+                  </div>
+                ))}
+              </div>
             </div>
           </CardContent>
         </Card>
       </div>
 
-      <div className="grid lg:grid-cols-2 gap-6 mt-6">
+      <div className="mt-5 grid items-start gap-5 lg:grid-cols-2">
         {/* Claims by incident type */}
         <Card>
-          <CardHeader>
-            <CardTitle className="font-serif">Claims by incident type</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <ResponsiveContainer width="100%" height={280}>
-              <BarChart data={incidentData} layout="vertical" margin={{ left: 30 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e7e5e4" horizontal={false} />
-                <XAxis type="number" stroke="#78716c" fontSize={12} tickLine={false} axisLine={false} />
-                <YAxis type="category" dataKey="name" stroke="#78716c" fontSize={11} tickLine={false} axisLine={false} width={100} />
-                <Tooltip contentStyle={{ background: "white", border: "1px solid #e7e5e4", borderRadius: 12, fontSize: 12 }} />
-                <Bar dataKey="value" fill="#16a34a" radius={[0, 6, 6, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
+          <CardContent className="p-5 sm:p-6">
+            <CardHeading
+              icon={ClipboardList}
+              title="Claims by incident type"
+              subtitle="Most common incidents"
+            />
+            <div className="mt-4">
+              <ResponsiveContainer width="100%" height={280}>
+                <BarChart data={incidentData} layout="vertical" margin={{ left: 30 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e7ece8" horizontal={false} />
+                  <XAxis type="number" stroke="#8a938d" fontSize={12} tickLine={false} axisLine={false} />
+                  <YAxis type="category" dataKey="name" stroke="#8a938d" fontSize={11} tickLine={false} axisLine={false} width={100} />
+                  <Tooltip contentStyle={{ background: "white", border: "1px solid #e7ece8", borderRadius: 14, fontSize: 12 }} />
+                  <Bar dataKey="value" fill="#0c5038" radius={[0, 8, 8, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
           </CardContent>
         </Card>
 
         {/* Top farms by claims */}
         <Card>
-          <CardHeader>
-            <CardTitle className="font-serif">Top farms by claims</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-2 max-h-80 overflow-y-auto">
-            {data.topFarms.length === 0 ? (
-              <p className="text-sm text-muted-foreground py-6 text-center">No claims filed yet.</p>
-            ) : (
-              data.topFarms.map((f, i) => (
-                <div key={i} className="flex items-center gap-3 p-2.5 rounded-lg hover:bg-muted/60 transition-colors">
-                  <div className="flex-1 min-w-0">
-                    <div className="text-sm font-medium truncate">{f.farmName}</div>
-                    <div className="text-xs text-muted-foreground truncate">{f.farmerName}</div>
+          <CardContent className="p-5 sm:p-6">
+            <CardHeading
+              icon={Sprout}
+              title="Top farms by claims"
+              subtitle="Highest claim activity"
+            />
+            <div className="mt-4 max-h-80 space-y-1 overflow-y-auto">
+              {data.topFarms.length === 0 ? (
+                <p className="py-8 text-center text-sm text-black/45">No claims filed yet.</p>
+              ) : (
+                data.topFarms.map((f, i) => (
+                  <div key={i} className="flex items-center gap-3 rounded-2xl px-3 py-2.5 transition-colors hover:bg-black/[0.025]">
+                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-emerald-50 text-xs font-semibold text-emerald-700">
+                      {i + 1}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-sm font-medium">{f.farmName}</div>
+                      <div className="truncate text-xs text-black/45">{f.farmerName}</div>
+                    </div>
+                    <div className="shrink-0 text-right">
+                      <div className="text-sm font-semibold">{f.claimCount} claims</div>
+                      <div className="text-xs text-black/45">{formatINR(f.totalClaimed)}</div>
+                    </div>
                   </div>
-                  <div className="text-right shrink-0">
-                    <div className="text-sm font-semibold">{f.claimCount} claims</div>
-                    <div className="text-xs text-muted-foreground">{formatINR(f.totalClaimed)}</div>
-                  </div>
-                </div>
-              ))
-            )}
+                ))
+              )}
+            </div>
           </CardContent>
         </Card>
       </div>
@@ -377,20 +432,24 @@ function AdminClaimsPage() {
 
   return (
     <div>
-      <PageHeader
+      <FarmerPageHeader
         title="Claims Review"
         subtitle="Review, approve, reject and pay farmer claims."
       />
 
-      <div className="flex flex-col sm:flex-row gap-3 mb-5">
-        <Input
-          placeholder="Search by farm, policy #, description..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="flex-1 h-11"
-        />
+      <div className="mb-5 flex flex-col gap-3 sm:flex-row">
+        <div className="relative flex-1">
+          <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-black/35" aria-hidden="true" />
+          <Input
+            placeholder="Search by farm, policy #, description..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            aria-label="Search claims"
+            className="h-11 bg-white pl-10"
+          />
+        </div>
         <Select value={statusFilter} onValueChange={setStatusFilter}>
-          <SelectTrigger className="w-full sm:w-48 h-11">
+          <SelectTrigger aria-label="Filter claims by status" className="h-11 w-full rounded-full bg-white sm:w-48">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -406,50 +465,87 @@ function AdminClaimsPage() {
       {loading ? (
         <div className="space-y-3">
           {Array.from({ length: 4 }).map((_, i) => (
-            <Skeleton key={i} className="h-24 rounded-xl" />
+            <Skeleton key={i} className="h-24 rounded-[1.4rem]" />
           ))}
         </div>
       ) : claims.length === 0 ? (
-        <Card>
-          <CardContent className="py-16 text-center text-muted-foreground">
-            No claims match your filters.
-          </CardContent>
-        </Card>
+        <EmptyState
+          icon={ClipboardList}
+          title="No claims match your filters"
+          description="Try a different status or clear the search to see all claims."
+          action={
+            search || statusFilter !== "All" ? (
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setSearch("");
+                  setStatusFilter("All");
+                }}
+                className={cn(softButton, "h-10 px-4 text-xs")}
+              >
+                Clear filters
+              </Button>
+            ) : undefined
+          }
+        />
       ) : (
         <div className="space-y-3">
           {claims.map((c) => (
-            <Card key={c.id} className="hover:shadow-md transition-shadow cursor-pointer" onClick={() => navigate(`/admin/claims/${c.id}`)}>
-              <CardContent className="p-5 flex items-center gap-4">
-                <div className="h-12 w-12 rounded-xl bg-emerald-100 grid place-items-center shrink-0">
-                  <Brain className="h-6 w-6 text-emerald-700" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="font-semibold">{c.farmName}</span>
+            <Card
+              key={c.id}
+              role="button"
+              tabIndex={0}
+              aria-label={`Review ${incidentLabel(c.incidentType)} claim for ${c.farmName}`}
+              className={cn(
+                "cursor-pointer transition-all hover:-translate-y-0.5 hover:shadow-[0_18px_36px_-28px_rgba(12,60,40,0.35)]",
+                focusRing
+              )}
+              onClick={() => navigate(`/admin/claims/${c.id}`)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  navigate(`/admin/claims/${c.id}`);
+                }
+              }}
+            >
+              <CardContent className="flex items-center gap-4 p-5">
+                <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-emerald-50 text-emerald-700">
+                  <IncidentIcon type={c.incidentType} className="h-5 w-5" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-serif text-base font-semibold">{c.farmName}</span>
                     <IncidentBadge type={c.incidentType} />
                     <StatusBadge status={c.status} />
                   </div>
-                  <div className="text-sm text-muted-foreground mt-1 flex items-center gap-3 flex-wrap">
+                  <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-black/45">
                     <span>{c.policyNumber}</span>
                     <span className="flex items-center gap-1">
-                      <Clock className="h-3 w-3" /> Filed {formatRelative(c.createdAt)}
+                      <Clock className="h-3 w-3" aria-hidden="true" /> Filed {formatRelative(c.createdAt)}
                     </span>
                     <span>Incident {formatDate(c.incidentDate)}</span>
                     {c.hasAIAnalysis && (
-                      <span className="flex items-center gap-1 text-emerald-600">
-                        <Brain className="h-3 w-3" /> AI
+                      <span className="flex items-center gap-1 font-medium text-emerald-700">
+                        <Brain className="h-3 w-3" aria-hidden="true" /> AI
                       </span>
                     )}
                     {c.hasWeatherData && (
-                      <span className="flex items-center gap-1 text-blue-600">
-                        <CloudRain className="h-3 w-3" /> Weather
+                      <span className="flex items-center gap-1 font-medium text-emerald-700">
+                        <CloudRain className="h-3 w-3" aria-hidden="true" /> Weather
                       </span>
                     )}
                   </div>
                 </div>
-                <Button variant="outline" size="sm" className="shrink-0">
-                  <Eye className="h-3.5 w-3.5 mr-1" /> Review
-                </Button>
+                {c.approvedAmount && (
+                  <div className="hidden shrink-0 text-right sm:block">
+                    <div className="text-xs text-black/45">Payout</div>
+                    <div className="font-semibold text-emerald-700">{formatINR(c.approvedAmount)}</div>
+                  </div>
+                )}
+                <span className="hidden shrink-0 items-center gap-1 rounded-full border border-black/10 bg-white px-3.5 py-1.5 text-xs text-foreground/75 sm:inline-flex">
+                  Review <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </span>
+                <ChevronRight className="h-4 w-4 shrink-0 text-black/25 sm:hidden" aria-hidden="true" />
               </CardContent>
             </Card>
           ))}
@@ -457,11 +553,27 @@ function AdminClaimsPage() {
       )}
 
       {totalPages > 1 && (
-        <div className="flex items-center justify-between mt-4 text-sm">
-          <span className="text-muted-foreground">Page {page} of {totalPages}</span>
+        <div className="mt-4 flex items-center justify-between text-xs text-black/45">
+          <span>Page {page} of {totalPages}</span>
           <div className="flex gap-2">
-            <Button size="sm" variant="outline" disabled={page <= 1} onClick={() => { setPage(page - 1); load(page - 1); }}>Previous</Button>
-            <Button size="sm" variant="outline" disabled={page >= totalPages} onClick={() => { setPage(page + 1); load(page + 1); }}>Next</Button>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={page <= 1}
+              onClick={() => { setPage(page - 1); load(page - 1); }}
+              className={cn(softButton, "h-9 px-4")}
+            >
+              <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" /> Previous
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={page >= totalPages}
+              onClick={() => { setPage(page + 1); load(page + 1); }}
+              className={cn(softButton, "h-9 px-4")}
+            >
+              Next <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Button>
           </div>
         </div>
       )}
@@ -491,12 +603,29 @@ function AdminClaimDetail({ id, onUpdated }: { id: string; onUpdated: () => void
 
   if (loading)
     return (
-      <div>
-        <Skeleton className="h-8 w-32 mb-4" />
-        <Skeleton className="h-96 rounded-xl" />
+      <div className="mx-auto max-w-5xl">
+        <Skeleton className="mb-4 h-8 w-32 rounded-full" />
+        <Skeleton className="h-96 rounded-[1.4rem]" />
       </div>
     );
-  if (!claim) return <div>Claim not found.</div>;
+  if (!claim)
+    return (
+      <div className="mx-auto max-w-5xl">
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => navigate("/admin/claims")}
+          className="-ml-2 mb-4 h-9 gap-1.5 rounded-full px-3 text-xs text-black/55 hover:bg-black/[0.04] hover:text-foreground"
+        >
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back to claims
+        </Button>
+        <EmptyState
+          icon={ClipboardList}
+          title="Claim not found"
+          description="This claim may have been removed or the link is incorrect."
+        />
+      </div>
+    );
 
   const startReview = async () => {
     setBusy(true);
@@ -589,26 +718,39 @@ function AdminClaimDetail({ id, onUpdated }: { id: string; onUpdated: () => void
   };
 
   return (
-    <div className="max-w-5xl mx-auto">
-      <Button variant="ghost" size="sm" onClick={() => navigate("/admin/claims")} className="mb-4">
-        ← Back to claims
+    <div className="mx-auto max-w-5xl">
+      <Button
+        variant="ghost"
+        size="sm"
+        onClick={() => navigate("/admin/claims")}
+        className="-ml-2 mb-4 h-9 gap-1.5 rounded-full px-3 text-xs text-black/55 hover:bg-black/[0.04] hover:text-foreground"
+      >
+        <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back to claims
       </Button>
-      <PageHeader
+      <FarmerPageHeader
         title={`Claim — ${incidentLabel(claim.incidentType)}`}
         subtitle={`${claim.farmName} · Filed ${formatDate(claim.createdAt)}`}
         actions={<StatusBadge status={claim.status} />}
       />
 
-      <div className="grid lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 space-y-6">
+      <div className="grid items-start gap-5 lg:grid-cols-3">
+        <div className="space-y-5 lg:col-span-2">
           {claim.images && claim.images.length > 0 && (
             <Card>
-              <CardContent className="p-6">
-                <h3 className="font-serif text-lg font-semibold mb-4">Damage photos</h3>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+              <CardContent className="p-5 sm:p-6">
+                <CardHeading
+                  icon={Camera}
+                  title="Damage photos"
+                  subtitle={`${claim.images.length} uploaded by the farmer`}
+                />
+                <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
                   {claim.images.map((img) => (
-                    <div key={img.id} className="aspect-square rounded-lg overflow-hidden bg-muted">
-                      <img src={img.imageUrl} alt="Damage" className="w-full h-full object-cover" />
+                    <div key={img.id} className="aspect-square overflow-hidden rounded-2xl bg-muted">
+                      <img
+                        src={img.imageUrl}
+                        alt="Damage"
+                        className="h-full w-full object-cover transition-transform hover:scale-105"
+                      />
                     </div>
                   ))}
                 </div>
@@ -617,66 +759,72 @@ function AdminClaimDetail({ id, onUpdated }: { id: string; onUpdated: () => void
           )}
 
           <Card>
-            <CardContent className="p-6 space-y-4">
-              <h3 className="font-serif text-lg font-semibold">Incident details</h3>
-              <div className="grid sm:grid-cols-2 gap-4 text-sm">
-                <div>
-                  <div className="text-xs text-muted-foreground uppercase tracking-wide">Farm</div>
-                  <div className="font-medium mt-1">{claim.farmName}</div>
+            <CardContent className="space-y-5 p-5 sm:p-6">
+              <CardHeading
+                icon={ClipboardList}
+                title="Incident details"
+                subtitle="Reported facts and verification"
+              />
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className={tileSurface}>
+                  <div className={tileLabel}>Farm</div>
+                  <div className="mt-1 text-sm font-semibold">{claim.farmName}</div>
                 </div>
-                <div>
-                  <div className="text-xs text-muted-foreground uppercase tracking-wide">Policy #</div>
-                  <div className="font-mono text-xs mt-1">{claim.policyNumber}</div>
+                <div className={tileSurface}>
+                  <div className={tileLabel}>Policy #</div>
+                  <div className="mt-1 font-mono text-xs font-semibold">{claim.policyNumber}</div>
                 </div>
-                <div>
-                  <div className="text-xs text-muted-foreground uppercase tracking-wide">Incident type</div>
+                <div className={tileSurface}>
+                  <div className={tileLabel}>Incident type</div>
                   <div className="mt-1"><IncidentBadge type={claim.incidentType} /></div>
                 </div>
-                <div>
-                  <div className="text-xs text-muted-foreground uppercase tracking-wide">Incident date</div>
-                  <div className="font-medium mt-1">{formatDate(claim.incidentDate)}</div>
+                <div className={tileSurface}>
+                  <div className={tileLabel}>Incident date</div>
+                  <div className="mt-1 text-sm font-semibold">{formatDate(claim.incidentDate)}</div>
                 </div>
               </div>
               <div>
-                <div className="text-xs text-muted-foreground uppercase tracking-wide">Description</div>
-                <p className="mt-1 text-foreground/90 leading-relaxed">
+                <div className={tileLabel}>Description</div>
+                <p className="mt-1.5 text-sm leading-relaxed text-foreground/85">
                   {claim.description ?? "—"}
                 </p>
               </div>
               {claim.damageDescription && (
-                <div>
-                  <div className="text-xs text-muted-foreground uppercase tracking-wide">Damage description</div>
-                  <p className="mt-1 text-foreground/90 leading-relaxed">{claim.damageDescription}</p>
+                <div className={tileSurface}>
+                  <div className={tileLabel}>Damage description</div>
+                  <p className="mt-1.5 text-sm leading-relaxed text-foreground/85">{claim.damageDescription}</p>
                 </div>
               )}
               {claim.weatherSnapshot && (
                 <WeatherSnapshotCard json={claim.weatherSnapshot} />
               )}
               {!claim.weatherSnapshot && claim.weatherStatus === "FailedUnavailable" && (
-                <div className="rounded-lg bg-amber-50 border border-amber-200 p-3 text-sm text-amber-800/90">
-                  <span className="font-medium">Weather unavailable</span>
+                <div className="rounded-2xl bg-amber-50 p-4 text-sm text-amber-900 ring-1 ring-amber-200/70">
+                  <span className="font-semibold">Weather unavailable</span>
                   {claim.weatherErrorMessage ? ` — ${claim.weatherErrorMessage}` : " — add a farm location to enable weather verification."}
                 </div>
               )}
               {!claim.weatherSnapshot && claim.weatherStatus === "Pending" && (
-                <div className="rounded-lg bg-blue-50 border border-blue-200 p-3 text-sm text-blue-800/90">
+                <div className="rounded-2xl bg-emerald-50 p-4 text-sm text-emerald-900 ring-1 ring-emerald-100">
                   Weather verification in progress…
                 </div>
               )}
               {claim.suggestedPayout != null && claim.suggestedPayout > 0 && (
-                <div className="rounded-lg bg-amber-50 border border-amber-200 p-3">
-                  <div className="text-xs text-amber-700 uppercase tracking-wide font-medium">AI suggested payout</div>
-                  <div className="font-serif text-xl font-bold text-amber-800 mt-1">{formatINR(claim.suggestedPayout)}</div>
-                  <div className="text-xs text-amber-700/70 mt-1">
+                <div className="rounded-2xl bg-amber-50 p-4 ring-1 ring-amber-200/70">
+                  <div className="text-[11px] font-medium uppercase tracking-[0.12em] text-amber-700">AI suggested payout</div>
+                  <div className="mt-1 font-serif text-2xl font-semibold text-amber-900">{formatINR(claim.suggestedPayout)}</div>
+                  <div className="mt-1 text-xs text-amber-700/80">
                     Based on {Math.round(claim.aiDamagePercentage ?? 0)}% damage × {formatINR(claim.coverageAmount ?? 0)} coverage
                   </div>
                 </div>
               )}
               {claim.aiAnalysisResult && (
-                <div className="rounded-lg bg-emerald-50 border border-emerald-200 p-4">
-                  <div className="flex items-center gap-2 mb-2">
-                    <Brain className="h-4 w-4 text-emerald-700" />
-                    <span className="font-semibold text-emerald-900">AI Analysis</span>
+                <div className="rounded-2xl bg-emerald-50 p-5 ring-1 ring-emerald-100">
+                  <div className="mb-2 flex items-center gap-2.5">
+                    <span className="grid h-8 w-8 place-items-center rounded-full bg-white text-emerald-700 ring-1 ring-emerald-100">
+                      <Brain className="h-4 w-4" aria-hidden="true" />
+                    </span>
+                    <span className="font-serif text-sm font-semibold text-emerald-950">AI Analysis</span>
                   </div>
                   {(() => {
                     let parsed: any = null;
@@ -693,19 +841,23 @@ function AdminClaimDetail({ id, onUpdated }: { id: string; onUpdated: () => void
                     const recommendation = claim.aiRecommendation ?? parsed?.recommendation;
                     return (
                       <>
-                        <p className="text-sm text-emerald-900/90">{description}</p>
+                        <p className="text-sm leading-relaxed text-emerald-950/85">{description}</p>
                         {(damagePct != null || confidence) && (
-                          <div className="flex gap-4 mt-3 text-xs">
+                          <div className="mt-3 flex flex-wrap gap-2 text-xs">
                             {damagePct != null && (
-                              <span className="font-semibold text-emerald-800">{Math.round(damagePct)}% damage</span>
+                              <span className="rounded-full bg-white px-3 py-1 font-semibold text-emerald-800 ring-1 ring-emerald-100">
+                                {Math.round(damagePct)}% damage
+                              </span>
                             )}
                             {confidence && (
-                              <span className="text-emerald-700">{confidence} confidence</span>
+                              <span className="rounded-full bg-white px-3 py-1 text-emerald-700 ring-1 ring-emerald-100">
+                                {confidence} confidence
+                              </span>
                             )}
                           </div>
                         )}
                         {recommendation && (
-                          <div className="mt-2 text-xs text-emerald-800/80 italic">{recommendation}</div>
+                          <div className="mt-3 text-xs italic text-emerald-800/80">{recommendation}</div>
                         )}
                       </>
                     );
@@ -713,20 +865,20 @@ function AdminClaimDetail({ id, onUpdated }: { id: string; onUpdated: () => void
                 </div>
               )}
               {!claim.aiAnalysisResult && claim.aiAnalysisStatus === "RequiresPhotos" && (
-                <div className="rounded-lg bg-amber-50 border border-amber-200 p-3 text-sm text-amber-800/90">
-                  <span className="font-medium">AI analysis unavailable</span>
+                <div className="rounded-2xl bg-amber-50 p-4 text-sm text-amber-900 ring-1 ring-amber-200/70">
+                  <span className="font-semibold">AI analysis unavailable</span>
                   <span> — no damage photos uploaded. Request photos from the farmer to enable AI assessment.</span>
                 </div>
               )}
               {!claim.aiAnalysisResult && claim.aiAnalysisStatus === "Pending" && (
-                <div className="rounded-lg bg-blue-50 border border-blue-200 p-3 text-sm text-blue-800/90">
+                <div className="rounded-2xl bg-emerald-50 p-4 text-sm text-emerald-900 ring-1 ring-emerald-100">
                   AI damage analysis in progress… refresh shortly.
                 </div>
               )}
               {!claim.aiAnalysisResult && claim.aiAnalysisStatus === "Failed" && (
-                <div className="rounded-lg bg-red-50 border border-red-200 p-3 text-sm text-red-800/90">
-                  <span className="font-medium">AI analysis failed</span>
-                  {claim.aiErrorMessage ? ` — ${claim.aiErrorMessage}` : ""} Use "Re-process" to retry.
+                <div className="rounded-2xl bg-rose-50 p-4 text-sm text-rose-900 ring-1 ring-rose-200/70">
+                  <span className="font-semibold">AI analysis failed</span>
+                  {claim.aiErrorMessage ? ` — ${claim.aiErrorMessage}` : ""} Use &ldquo;Re-process&rdquo; to retry.
                 </div>
               )}
             </CardContent>
@@ -736,82 +888,89 @@ function AdminClaimDetail({ id, onUpdated }: { id: string; onUpdated: () => void
         {/* Action panel */}
         <div className="space-y-4">
           <Card>
-            <CardContent className="p-6">
-              <h3 className="font-serif text-lg font-semibold mb-4">Actions</h3>
-              {claim.status === "Pending" && (
-                <Button
-                  onClick={startReview}
-                  disabled={busy}
-                  className="w-full bg-blue-600 hover:bg-blue-700 text-white mb-2"
-                >
-                  <Eye className="h-4 w-4 mr-1.5" /> Mark under review
-                </Button>
-              )}
-              {(claim.status === "Pending" || claim.status === "UnderReview") && (
-                <>
+            <CardContent className="p-5 sm:p-6">
+              <CardHeading icon={ShieldCheck} title="Actions" subtitle="Next steps for this claim" />
+              <div className="mt-5 space-y-2">
+                {claim.status === "Pending" && (
                   <Button
-                    onClick={() => setApproveOpen(true)}
+                    onClick={startReview}
                     disabled={busy}
-                    className="w-full bg-emerald-700 hover:bg-emerald-800 text-white mb-2"
+                    className="h-11 w-full gap-1.5 border border-emerald-200 bg-emerald-50 text-sm text-emerald-800 hover:bg-emerald-100"
                   >
-                    <CheckCircle2 className="h-4 w-4 mr-1.5" /> Approve
+                    <Eye className="h-4 w-4" aria-hidden="true" /> Mark under review
                   </Button>
+                )}
+                {(claim.status === "Pending" || claim.status === "UnderReview") && (
+                  <>
+                    <Button
+                      onClick={() => setApproveOpen(true)}
+                      disabled={busy}
+                      className={cn(primaryButton, "w-full")}
+                    >
+                      <CheckCircle2 className="h-4 w-4" aria-hidden="true" /> Approve
+                    </Button>
+                    <Button
+                      onClick={() => setRejectOpen(true)}
+                      disabled={busy}
+                      variant="outline"
+                      className="h-11 w-full gap-1.5 rounded-full border-rose-200 text-sm text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                    >
+                      <XCircle className="h-4 w-4" aria-hidden="true" /> Reject
+                    </Button>
+                  </>
+                )}
+                {claim.status === "Approved" && (
                   <Button
-                    onClick={() => setRejectOpen(true)}
+                    onClick={() => setPayOpen(true)}
+                    disabled={busy}
+                    className={cn(primaryButton, "w-full")}
+                  >
+                    <Wallet className="h-4 w-4" aria-hidden="true" /> Disburse payment
+                  </Button>
+                )}
+                {claim.status === "Paid" && (
+                  <div className="rounded-2xl bg-black/[0.025] px-4 py-4 text-center text-sm text-black/60">
+                    Payment disbursed on {formatDate(claim.paidAt)}
+                    <div className="mt-1 font-mono text-xs text-black/45">{claim.paymentReference}</div>
+                  </div>
+                )}
+                {claim.status === "Rejected" && (
+                  <div className="rounded-2xl bg-rose-50 px-4 py-4 text-center text-sm text-rose-800 ring-1 ring-rose-200/70">
+                    Rejected: {claim.rejectionReason}
+                  </div>
+                )}
+                {(claim.weatherStatus === "FailedUnavailable" ||
+                  claim.weatherStatus === "Pending" ||
+                  claim.aiAnalysisStatus === "RequiresPhotos" ||
+                  claim.aiAnalysisStatus === "Pending" ||
+                  claim.aiAnalysisStatus === "Failed") && (
+                  <Button
+                    onClick={reprocess}
                     disabled={busy}
                     variant="outline"
-                    className="w-full text-rose-600 hover:text-rose-700 hover:bg-rose-50 border-rose-200"
+                    className="h-11 w-full gap-1.5 rounded-full border-black/10 text-sm hover:bg-black/[0.03]"
                   >
-                    <XCircle className="h-4 w-4 mr-1.5" /> Reject
+                    <RefreshCcw className="h-4 w-4" aria-hidden="true" /> Re-process verification
                   </Button>
-                </>
-              )}
-              {claim.status === "Approved" && (
-                <Button
-                  onClick={() => setPayOpen(true)}
-                  disabled={busy}
-                  className="w-full bg-emerald-700 hover:bg-emerald-800 text-white"
-                >
-                  <Wallet className="h-4 w-4 mr-1.5" /> Disburse payment
-                </Button>
-              )}
-              {claim.status === "Paid" && (
-                <div className="text-center py-4 text-sm text-muted-foreground">
-                  Payment disbursed on {formatDate(claim.paidAt)}
-                  <div className="font-mono text-xs mt-1">{claim.paymentReference}</div>
-                </div>
-              )}
-              {claim.status === "Rejected" && (
-                <div className="text-center py-4 text-sm text-rose-700">
-                  Rejected: {claim.rejectionReason}
-                </div>
-              )}
-              {(claim.weatherStatus === "FailedUnavailable" ||
-                claim.weatherStatus === "Pending" ||
-                claim.aiAnalysisStatus === "RequiresPhotos" ||
-                claim.aiAnalysisStatus === "Pending" ||
-                claim.aiAnalysisStatus === "Failed") && (
-                <Button
-                  onClick={reprocess}
-                  disabled={busy}
-                  variant="outline"
-                  className="w-full mt-2"
-                >
-                  <RefreshCcw className="h-4 w-4 mr-1.5" /> Re-process verification
-                </Button>
-              )}
+                )}
+              </div>
             </CardContent>
           </Card>
 
           {claim.approvedAmount && (
-            <Card className="bg-emerald-50 border-emerald-200">
-              <CardContent className="p-6 text-center">
-                <div className="text-xs uppercase tracking-wide text-emerald-700">Approved amount</div>
-                <div className="font-serif text-2xl font-bold text-emerald-700 mt-1">
+            <Card className="fc-dark-card relative overflow-hidden border-0 bg-[#0c5038] text-white">
+              <div
+                className="pointer-events-none absolute -right-10 -top-14 h-48 w-48 rounded-full bg-emerald-400/25 blur-3xl"
+                aria-hidden="true"
+              />
+              <div className="leaf-pattern pointer-events-none absolute inset-0 opacity-25" aria-hidden="true" />
+              <CardContent className="relative p-6">
+                <div className="text-xs font-medium text-emerald-100/75">Approved amount</div>
+                <div className="mt-2 font-serif text-3xl font-semibold">
                   {formatINR(claim.approvedAmount)}
                 </div>
                 {claim.reviewedByName && (
-                  <div className="text-xs text-muted-foreground mt-2">
+                  <div className="mt-2 text-xs text-emerald-100/70">
                     by {claim.reviewedByName}
                   </div>
                 )}
@@ -828,7 +987,7 @@ function AdminClaimDetail({ id, onUpdated }: { id: string; onUpdated: () => void
             <DialogTitle>Approve claim</DialogTitle>
           </DialogHeader>
           <div className="space-y-3">
-            <Label>Approved payout amount (₹)</Label>
+            <Label className="block text-xs font-medium text-black/60">Approved payout amount (₹)</Label>
             <Input
               type="number"
               value={approveAmount}
@@ -836,16 +995,18 @@ function AdminClaimDetail({ id, onUpdated }: { id: string; onUpdated: () => void
               placeholder="e.g. 25000"
               autoFocus
             />
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs text-black/45">
               This amount will be disbursed to the farmer&apos;s bank account.
             </p>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setApproveOpen(false)}>Cancel</Button>
+            <Button variant="outline" onClick={() => setApproveOpen(false)} className="h-11 rounded-full border-black/10 px-5 text-sm">
+              Cancel
+            </Button>
             <Button
               onClick={approve}
               disabled={busy || !approveAmount}
-              className="bg-emerald-700 hover:bg-emerald-800 text-white"
+              className={primaryButton}
             >
               {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Approve claim"}
             </Button>
@@ -860,7 +1021,7 @@ function AdminClaimDetail({ id, onUpdated }: { id: string; onUpdated: () => void
             <DialogTitle>Reject claim</DialogTitle>
           </DialogHeader>
           <div className="space-y-3">
-            <Label>Rejection reason</Label>
+            <Label className="block text-xs font-medium text-black/60">Rejection reason</Label>
             <Textarea
               value={rejectReason}
               onChange={(e) => setRejectReason(e.target.value)}
@@ -870,11 +1031,13 @@ function AdminClaimDetail({ id, onUpdated }: { id: string; onUpdated: () => void
             />
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setRejectOpen(false)}>Cancel</Button>
+            <Button variant="outline" onClick={() => setRejectOpen(false)} className="h-11 rounded-full border-black/10 px-5 text-sm">
+              Cancel
+            </Button>
             <Button
               onClick={reject}
               disabled={busy || !rejectReason}
-              className="bg-rose-600 hover:bg-rose-700 text-white"
+              className="h-11 gap-1.5 rounded-full bg-rose-600 px-5 text-sm text-white hover:bg-rose-700"
             >
               {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Reject claim"}
             </Button>
@@ -889,13 +1052,13 @@ function AdminClaimDetail({ id, onUpdated }: { id: string; onUpdated: () => void
             <DialogTitle>Disburse payment</DialogTitle>
           </DialogHeader>
           <div className="space-y-3">
-            <div className="rounded-lg bg-emerald-50 border border-emerald-200 p-4 text-center">
-              <div className="text-xs text-emerald-700 uppercase tracking-wide">Amount</div>
-              <div className="font-serif text-2xl font-bold text-emerald-700">
+            <div className="rounded-2xl bg-emerald-50 p-4 text-center ring-1 ring-emerald-100">
+              <div className="text-[11px] font-medium uppercase tracking-[0.12em] text-emerald-700">Amount</div>
+              <div className="mt-1 font-serif text-2xl font-semibold text-emerald-800">
                 {formatINR(claim.approvedAmount)}
               </div>
             </div>
-            <Label>Payment reference (Razorpay ID)</Label>
+            <Label className="block text-xs font-medium text-black/60">Payment reference (Razorpay ID)</Label>
             <Input
               value={payRef}
               onChange={(e) => setPayRef(e.target.value)}
@@ -904,11 +1067,13 @@ function AdminClaimDetail({ id, onUpdated }: { id: string; onUpdated: () => void
             />
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setPayOpen(false)}>Cancel</Button>
+            <Button variant="outline" onClick={() => setPayOpen(false)} className="h-11 rounded-full border-black/10 px-5 text-sm">
+              Cancel
+            </Button>
             <Button
               onClick={pay}
               disabled={busy || !payRef}
-              className="bg-emerald-700 hover:bg-emerald-800 text-white"
+              className={primaryButton}
             >
               {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Confirm payment"}
             </Button>
@@ -977,17 +1142,17 @@ function AdminPlansPage() {
 
   return (
     <div>
-      <PageHeader
+      <FarmerPageHeader
         title="Insurance Plans"
         subtitle="Create, edit and manage crop insurance plans."
         actions={
           <Dialog open={createOpen} onOpenChange={setCreateOpen}>
             <DialogTrigger asChild>
-              <Button className="bg-emerald-700 hover:bg-emerald-800 text-white gap-1.5">
-                <Plus className="h-4 w-4" /> New plan
+              <Button className={cn(primaryButton, "gap-1.5")}>
+                <Plus className="h-4 w-4" aria-hidden="true" /> New plan
               </Button>
             </DialogTrigger>
-            <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+            <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
               <DialogHeader>
                 <DialogTitle>Create insurance plan</DialogTitle>
               </DialogHeader>
@@ -998,68 +1163,104 @@ function AdminPlansPage() {
       />
 
       {loading ? (
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {Array.from({ length: 3 }).map((_, i) => (
-            <Skeleton key={i} className="h-64 rounded-xl" />
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <Skeleton key={i} className="h-72 rounded-[1.4rem]" />
           ))}
         </div>
+      ) : plans.length === 0 ? (
+        <EmptyState
+          icon={Sprout}
+          title="No plans yet"
+          description="Create your first crop insurance plan to offer it to farmers."
+          action={
+            <Button onClick={() => setCreateOpen(true)} className={cn(primaryButton, "gap-1.5")}>
+              <Plus className="h-4 w-4" aria-hidden="true" /> New plan
+            </Button>
+          }
+        />
       ) : (
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {plans.map((plan) => (
-            <Card key={plan.id} className="overflow-hidden">
-              <CardContent className="p-5">
-                <div className="flex items-start justify-between mb-3">
-                  <div>
-                    <Badge variant="outline">{plan.cropType}</Badge>
-                    {plan.category && (
-                      <Badge variant="secondary" className="ml-1.5 font-normal">{plan.category}</Badge>
-                    )}
-                    <div className="font-serif text-lg font-semibold mt-2">{plan.name}</div>
-                    <div className="text-xs text-muted-foreground">{plan.provider}</div>
+            <Card key={plan.id} className="flex flex-col overflow-hidden">
+              <div className="relative min-h-24 bg-gradient-to-br from-emerald-700 via-emerald-800 to-[#0c5038] p-5 text-white">
+                <div className="leaf-pattern pointer-events-none absolute inset-0 opacity-20" aria-hidden="true" />
+                <div className="relative flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Badge className="inline-flex items-center gap-1 border-0 bg-white/15 text-white hover:bg-white/15">
+                        <Sprout className="h-3.5 w-3.5" aria-hidden="true" /> {plan.cropType}
+                      </Badge>
+                      {plan.category && (
+                        <Badge className="border-0 bg-white/10 text-[10px] font-normal text-white/90 hover:bg-white/10">
+                          {plan.category}
+                        </Badge>
+                      )}
+                    </div>
+                    <div className="mt-2 font-serif text-lg font-semibold">{plan.name}</div>
+                    <div className="text-xs text-emerald-100/70">{plan.provider}</div>
                   </div>
-                  <Badge variant={plan.isActive ? "default" : "secondary"} className={plan.isActive ? "bg-emerald-700 text-white" : ""}>
+                  <Badge
+                    className={cn(
+                      "shrink-0 border-0",
+                      plan.isActive
+                        ? "bg-white text-[#0c5038] hover:bg-white"
+                        : "bg-white/15 text-white hover:bg-white/15"
+                    )}
+                  >
                     {plan.isActive ? "Active" : "Inactive"}
                   </Badge>
                 </div>
-                <div className="space-y-1.5 text-sm">
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Premium / ha</span>
+              </div>
+              <CardContent className="flex flex-1 flex-col p-5">
+                <div className="flex-1 space-y-2 text-sm">
+                  <div className="flex justify-between gap-3">
+                    <span className="text-black/45">Premium / ha</span>
                     <span className="font-semibold">{formatINR(plan.premiumRatePerHectare)}</span>
                   </div>
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Sum insured / ha</span>
+                  <div className="flex justify-between gap-3">
+                    <span className="text-black/45">Sum insured / ha</span>
                     <span className="font-semibold text-emerald-700">{formatINR(plan.sumInsuredPerHectare)}</span>
                   </div>
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Coverage</span>
-                    <span>{plan.coveragePercentage}%</span>
+                  <div className="flex justify-between gap-3">
+                    <span className="text-black/45">Coverage</span>
+                    <span className="font-medium">{plan.coveragePercentage}%</span>
                   </div>
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Duration</span>
-                    <span>{plan.policyDurationMonths} months</span>
+                  <div className="flex justify-between gap-3">
+                    <span className="text-black/45">Duration</span>
+                    <span className="font-medium">{plan.policyDurationMonths} months</span>
                   </div>
                 </div>
-                <div className="flex gap-2 mt-4">
-                  <Button variant="outline" size="sm" onClick={() => openEdit(plan)} className="flex-1">
-                    <Edit2 className="h-3.5 w-3.5 mr-1" /> Edit
+                <div className="mt-4 flex gap-2">
+                  <Button variant="outline" size="sm" onClick={() => openEdit(plan)} className={cn(softButton, "h-9 flex-1 text-xs")}>
+                    <Edit2 className="h-3.5 w-3.5" aria-hidden="true" /> Edit
                   </Button>
                   <Button
                     variant="outline"
-                    size="sm"
+                    size="icon"
                     disabled={busy}
                     onClick={() => toggleActive(plan)}
-                    className={plan.isActive ? "text-amber-700 hover:bg-amber-50" : "text-emerald-700 hover:bg-emerald-50"}
+                    aria-label={plan.isActive ? `Deactivate ${plan.name}` : `Activate ${plan.name}`}
+                    title={plan.isActive ? "Deactivate plan" : "Activate plan"}
+                    className={cn(
+                      "h-9 w-9 rounded-full border-black/10",
+                      plan.isActive
+                        ? "text-amber-700 hover:bg-amber-50 hover:text-amber-800"
+                        : "text-emerald-700 hover:bg-emerald-50 hover:text-emerald-800"
+                    )}
                   >
-                    <Power className="h-3.5 w-3.5" />
+                    <Power className="h-3.5 w-3.5" aria-hidden="true" />
                   </Button>
                   <Button
                     variant="outline"
-                    size="sm"
+                    size="icon"
                     disabled={busy}
                     onClick={() => setDeleting(plan)}
-                    className="text-rose-600 hover:bg-rose-50"
+                    aria-label={`Delete ${plan.name}`}
+                    title="Delete plan"
+                    className="h-9 w-9 rounded-full border-black/10 text-rose-600 hover:bg-rose-50 hover:text-rose-700"
                   >
-                    <Trash2 className="h-3.5 w-3.5" />
+                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                   </Button>
                 </div>
               </CardContent>
@@ -1069,17 +1270,21 @@ function AdminPlansPage() {
       )}
 
       {totalPages > 1 && (
-        <div className="flex items-center justify-between mt-4 text-sm">
-          <span className="text-muted-foreground">Page {page} of {totalPages}</span>
+        <div className="mt-4 flex items-center justify-between text-xs text-black/45">
+          <span>Page {page} of {totalPages}</span>
           <div className="flex gap-2">
-            <Button size="sm" variant="outline" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</Button>
-            <Button size="sm" variant="outline" disabled={page >= totalPages} onClick={() => setPage(page + 1)}>Next</Button>
+            <Button size="sm" variant="outline" disabled={page <= 1} onClick={() => setPage(page - 1)} className={cn(softButton, "h-9 px-4")}>
+              <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" /> Previous
+            </Button>
+            <Button size="sm" variant="outline" disabled={page >= totalPages} onClick={() => setPage(page + 1)} className={cn(softButton, "h-9 px-4")}>
+              Next <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Button>
           </div>
         </div>
       )}
 
       <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Edit plan</DialogTitle>
           </DialogHeader>
@@ -1096,7 +1301,7 @@ function AdminPlansPage() {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel className="h-11 rounded-full border-black/10 px-5 text-sm">Cancel</AlertDialogCancel>
             <AlertDialogAction
               onClick={async () => {
                 if (!deleting) return;
@@ -1109,7 +1314,7 @@ function AdminPlansPage() {
                   toast.error(err instanceof Error ? err.message : "Failed to delete plan");
                 }
               }}
-              className="bg-rose-600 hover:bg-rose-700"
+              className="h-11 rounded-full bg-rose-600 px-5 text-sm hover:bg-rose-700"
             >
               Delete
             </AlertDialogAction>
@@ -1167,21 +1372,21 @@ function PlanForm({
     <form onSubmit={onSubmit} className="space-y-4">
       <div className="grid sm:grid-cols-2 gap-4">
         <div className="space-y-2">
-          <Label>Plan name</Label>
+          <Label className="block text-xs font-medium text-black/60">Plan name</Label>
           <Input value={form.name} onChange={(e) => set("name", e.target.value)} required maxLength={200} />
         </div>
         <div className="space-y-2">
-          <Label>Crop type</Label>
+          <Label className="block text-xs font-medium text-black/60">Crop type</Label>
           <Input value={form.cropType} onChange={(e) => set("cropType", e.target.value)} required maxLength={100} placeholder="Paddy, Wheat, Cotton..." />
         </div>
       </div>
       <div className="grid sm:grid-cols-2 gap-4">
         <div className="space-y-2">
-          <Label>Provider</Label>
+          <Label className="block text-xs font-medium text-black/60">Provider</Label>
           <Input value={form.provider} onChange={(e) => set("provider", e.target.value)} required maxLength={200} />
         </div>
         <div className="space-y-2">
-          <Label>Duration (months)</Label>
+          <Label className="block text-xs font-medium text-black/60">Duration (months)</Label>
           <Input type="number" min={1} max={60} value={form.policyDurationMonths} onChange={(e) => set("policyDurationMonths", parseInt(e.target.value))} required />
         </div>
       </div>
@@ -1191,39 +1396,39 @@ function PlanForm({
       </div>
       <div className="grid sm:grid-cols-3 gap-4">
         <div className="space-y-2">
-          <Label>Premium / ha (₹)</Label>
+          <Label className="block text-xs font-medium text-black/60">Premium / ha (₹)</Label>
           <Input type="number" min={0.01} step="0.01" value={form.premiumRatePerHectare} onChange={(e) => set("premiumRatePerHectare", parseFloat(e.target.value))} required />
         </div>
         <div className="space-y-2">
-          <Label>Sum insured / ha (₹)</Label>
+          <Label className="block text-xs font-medium text-black/60">Sum insured / ha (₹)</Label>
           <Input type="number" min={0.01} step="0.01" value={form.sumInsuredPerHectare} onChange={(e) => set("sumInsuredPerHectare", parseFloat(e.target.value))} required />
         </div>
         <div className="space-y-2">
-          <Label>Coverage %</Label>
+          <Label className="block text-xs font-medium text-black/60">Coverage %</Label>
           <Input type="number" min={1} max={100} step="0.1" value={form.coveragePercentage} onChange={(e) => set("coveragePercentage", parseFloat(e.target.value))} required />
         </div>
       </div>
       <div className="grid sm:grid-cols-2 gap-4">
         <div className="space-y-2">
-          <Label>Min area (ha)</Label>
+          <Label className="block text-xs font-medium text-black/60">Min area (ha)</Label>
           <Input type="number" min={0.01} step="0.01" value={form.minAreaInHectares ?? ""} onChange={(e) => set("minAreaInHectares", e.target.value ? parseFloat(e.target.value) : null)} />
         </div>
         <div className="space-y-2">
-          <Label>Max area (ha)</Label>
+          <Label className="block text-xs font-medium text-black/60">Max area (ha)</Label>
           <Input type="number" min={0.01} step="0.01" value={form.maxAreaInHectares ?? ""} onChange={(e) => set("maxAreaInHectares", e.target.value ? parseFloat(e.target.value) : null)} />
         </div>
       </div>
-      <label className="flex items-center gap-2 cursor-pointer">
+      <label className="flex cursor-pointer items-center gap-2.5 rounded-2xl bg-black/[0.025] px-4 py-3">
         <input
           type="checkbox"
           checked={form.isActive}
           onChange={(e) => set("isActive", e.target.checked)}
-          className="h-4 w-4 rounded border-input"
+          className="h-4 w-4 rounded border-input accent-emerald-700"
         />
         <span className="text-sm">Active (visible to farmers)</span>
       </label>
       <DialogFooter>
-        <Button type="submit" disabled={saving} className="bg-emerald-700 hover:bg-emerald-800 text-white">
+        <Button type="submit" disabled={saving} className={primaryButton}>
           {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : initial ? "Save changes" : "Create plan"}
         </Button>
       </DialogFooter>
@@ -1350,125 +1555,207 @@ function AdminUsersPage() {
     { key: "admins" as const, label: "Admins" },
   ];
 
+  const currentTabLabel = tab === "all" ? "users" : tab;
+
   return (
     <div>
-      <PageHeader title="User Management" subtitle="Manage farmer and admin accounts." />
+      <FarmerPageHeader
+        title="User Management"
+        subtitle="Manage farmer and admin accounts."
+      />
 
-      <div className="flex items-center gap-2 mb-5">
-        {tabs.map((t) => (
-          <Button
-            key={t.key}
-            variant={tab === t.key ? "default" : "outline"}
-            size="sm"
-            onClick={() => { setTab(t.key); setPage(1); setSearch(""); }}
-            className={tab === t.key ? "bg-emerald-700 hover:bg-emerald-800 text-white" : ""}
+      <div className="mb-5 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="overflow-x-auto pb-1">
+          <SegmentedControl
+            aria-label="Filter users by role"
+            value={tab}
+            onValueChange={(v) => {
+              if (!v) return;
+              setTab(v as "all" | "farmers" | "admins");
+              setPage(1);
+              setSearch("");
+            }}
+            className="relative isolate inline-flex min-w-max rounded-full bg-black/[0.045] p-1"
           >
-            {t.label}
-          </Button>
-        ))}
-      </div>
+            <SegmentedControlIndicator className="fc-seg-indicator" />
+            {tabs.map((t) => (
+              <SegmentedControlItem
+                key={t.key}
+                value={t.key}
+                className="relative z-10 cursor-pointer select-none whitespace-nowrap rounded-full px-4 py-2 text-sm font-medium text-black/55 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-emerald-600/50 data-checked:text-white"
+              >
+                {t.label}
+              </SegmentedControlItem>
+            ))}
+          </SegmentedControl>
+        </div>
 
-      <div className="mb-5">
-        <Input
-          placeholder={`Search ${tab === "farmers" ? "farmers" : "users"} by name or email...`}
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="h-11 max-w-md"
-        />
+        <div className="relative w-full lg:max-w-xs">
+          <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-black/35" aria-hidden="true" />
+          <Input
+            placeholder={`Search ${tab === "farmers" ? "farmers" : "users"} by name or email...`}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            aria-label="Search users"
+            className="h-11 bg-white pl-10"
+          />
+        </div>
       </div>
 
       {tab === "farmers" ? (
         farmersLoading ? (
-          <div className="space-y-2">
-            {Array.from({ length: 6 }).map((_, i) => (
-              <Skeleton key={i} className="h-16 rounded-lg" />
+          <div className="space-y-3">
+            {Array.from({ length: 5 }).map((_, i) => (
+              <Skeleton key={i} className="h-[4.75rem] rounded-[1.4rem]" />
             ))}
           </div>
         ) : farmers.length === 0 ? (
-          <div className="py-16 text-center text-muted-foreground">No farmers found.</div>
+          <EmptyState
+            icon={Users}
+            title="No farmers found"
+            description="Try a different search term."
+          />
         ) : (
           <>
-            <Card>
-              <CardContent className="p-0">
-                <div className="divide-y">
+            <Card className="overflow-hidden">
+              <CardContent className="p-2">
+                <div className="divide-y divide-black/[0.04]">
                   {farmers.map((f) => (
-                    <div
+                    <button
                       key={f.id}
-                      className="flex items-center gap-4 p-4 hover:bg-muted/40 cursor-pointer"
+                      type="button"
                       onClick={() => loadFarmerDetail(f.id)}
+                      className={cn(
+                        "flex w-full items-center gap-4 rounded-2xl px-3 py-3.5 text-left transition-colors hover:bg-black/[0.025]",
+                        focusRing
+                      )}
                     >
-                      <Avatar className="h-10 w-10 bg-gradient-to-br from-emerald-500 to-green-700 text-white shrink-0">
-                        <AvatarFallback className="bg-transparent text-white text-xs font-semibold">
-                          {initials(f.firstName, f.lastName)}
-                        </AvatarFallback>
-                      </Avatar>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2">
+                      <UserAvatar first={f.firstName} last={f.lastName} />
+                      <span className="min-w-0 flex-1">
+                        <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                           <span className="font-medium">{f.firstName} {f.lastName}</span>
-                          <span className="text-xs text-muted-foreground">{f.email}</span>
-                        </div>
-                        <div className="text-xs text-muted-foreground mt-0.5">
+                          <span className="truncate text-xs text-black/45">{f.email}</span>
+                        </span>
+                        <span className="mt-0.5 block text-xs text-black/45">
                           {f.phoneNumber ?? "No phone"} · {f.farmsCount} farms · {f.policiesCount} policies · {f.claimsCount} claims
-                        </div>
-                      </div>
-                      <Button variant="ghost" size="sm">View →</Button>
-                    </div>
+                        </span>
+                      </span>
+                      <span className="hidden shrink-0 items-center gap-1 rounded-full border border-black/10 bg-white px-3.5 py-1.5 text-xs text-foreground/75 sm:inline-flex">
+                        View profile <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                      </span>
+                      <ChevronRight className="h-4 w-4 shrink-0 text-black/25 sm:hidden" aria-hidden="true" />
+                    </button>
                   ))}
                 </div>
               </CardContent>
             </Card>
             {farmersTotalPages > 1 && (
-              <div className="flex items-center justify-between mt-4 text-sm">
-                <span className="text-muted-foreground">Page {farmersPage} of {farmersTotalPages}</span>
+              <div className="mt-4 flex items-center justify-between text-xs text-black/45">
+                <span>Page {farmersPage} of {farmersTotalPages}</span>
                 <div className="flex gap-2">
-                  <Button size="sm" variant="outline" disabled={farmersPage <= 1} onClick={() => { setFarmersPage(p => p - 1); loadFarmers(farmersPage - 1, search); }}>Previous</Button>
-                  <Button size="sm" variant="outline" disabled={farmersPage >= farmersTotalPages} onClick={() => { setFarmersPage(p => p + 1); loadFarmers(farmersPage + 1, search); }}>Next</Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={farmersPage <= 1}
+                    onClick={() => { setFarmersPage(p => p - 1); loadFarmers(farmersPage - 1, search); }}
+                    className={cn(softButton, "h-9 px-4")}
+                  >
+                    <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" /> Previous
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={farmersPage >= farmersTotalPages}
+                    onClick={() => { setFarmersPage(p => p + 1); loadFarmers(farmersPage + 1, search); }}
+                    className={cn(softButton, "h-9 px-4")}
+                  >
+                    Next <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </Button>
                 </div>
               </div>
             )}
           </>
         )
       ) : loading ? (
-        <div className="space-y-2">
-          {Array.from({ length: 6 }).map((_, i) => (
-            <Skeleton key={i} className="h-16 rounded-lg" />
+        <div className="space-y-3">
+          {Array.from({ length: 5 }).map((_, i) => (
+            <Skeleton key={i} className="h-[4.75rem] rounded-[1.4rem]" />
           ))}
         </div>
       ) : users.length === 0 ? (
-        <div className="py-16 text-center text-muted-foreground">No users found.</div>
+        <EmptyState
+          icon={Users}
+          title={`No ${currentTabLabel} found`}
+          description="Try a different search term or switch tabs."
+        />
       ) : (
         <>
-          <Card>
-            <CardContent className="p-0">
-              <div className="divide-y">
+          <Card className="overflow-hidden">
+            <CardContent className="p-2">
+              <div className="divide-y divide-black/[0.04]">
                 {users.map((u) => (
-                  <div key={u.id} className="flex items-center gap-4 p-4 hover:bg-muted/40 cursor-pointer" onClick={() => setUserDetail(u)}>
-                    <Avatar className="h-10 w-10 bg-gradient-to-br from-emerald-500 to-green-700 text-white shrink-0">
-                      <AvatarFallback className="bg-transparent text-white text-xs font-semibold">
-                        {initials(u.firstName, u.lastName)}
-                      </AvatarFallback>
-                    </Avatar>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2">
+                  <div
+                    key={u.id}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => setUserDetail(u)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        setUserDetail(u);
+                      }
+                    }}
+                    className={cn(
+                      "flex cursor-pointer flex-wrap items-center gap-4 rounded-2xl px-3 py-3.5 transition-colors hover:bg-black/[0.025] sm:flex-nowrap",
+                      focusRing
+                    )}
+                  >
+                    <UserAvatar first={u.firstName} last={u.lastName} />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
                         <span className="font-medium">{u.firstName} {u.lastName}</span>
-                        <Badge variant="outline" className={u.role === "Admin" ? "border-emerald-300 text-emerald-700" : ""}>
+                        <span
+                          className={cn(
+                            "inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-medium",
+                            u.role === "Admin" ? "bg-emerald-700 text-white" : "bg-emerald-100 text-emerald-900"
+                          )}
+                        >
                           {u.role}
-                        </Badge>
+                        </span>
                         <StatusBadge status={u.status} />
                       </div>
-                      <div className="text-xs text-muted-foreground truncate">
-                        {u.email}
-                      </div>
+                      <div className="truncate text-xs text-black/45">{u.email}</div>
                     </div>
-                    <div className="flex gap-1.5 shrink-0">
+                    <div className="flex shrink-0 flex-wrap gap-1.5 max-sm:w-full max-sm:pl-14">
                       {u.status === "Active" && u.role !== "Admin" && (
-                        <Button size="sm" variant="outline" onClick={(e) => { e.stopPropagation(); setActionUser(u); setActionType("suspend"); }} className="text-amber-700 hover:bg-amber-50">Suspend</Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={(e) => { e.stopPropagation(); setActionUser(u); setActionType("suspend"); }}
+                          className={cn(softButton, "h-8 px-3.5 text-amber-700 hover:bg-amber-50 hover:text-amber-800")}
+                        >
+                          Suspend
+                        </Button>
                       )}
                       {(u.status === "Suspended" || u.status === "PendingVerification") && (
-                        <Button size="sm" variant="outline" onClick={(e) => { e.stopPropagation(); setActionUser(u); setActionType("activate"); }} className="text-emerald-700 hover:bg-emerald-50">Activate</Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={(e) => { e.stopPropagation(); setActionUser(u); setActionType("activate"); }}
+                          className={cn(softButton, "h-8 px-3.5 text-emerald-700 hover:bg-emerald-50 hover:text-emerald-800")}
+                        >
+                          Activate
+                        </Button>
                       )}
                       {u.status !== "Blocked" && u.role !== "Admin" && (
-                        <Button size="sm" variant="outline" onClick={(e) => { e.stopPropagation(); setActionUser(u); setActionType("block"); }} className="text-rose-600 hover:bg-rose-50">Block</Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={(e) => { e.stopPropagation(); setActionUser(u); setActionType("block"); }}
+                          className={cn(softButton, "h-8 px-3.5 text-rose-600 hover:bg-rose-50 hover:text-rose-700")}
+                        >
+                          Block
+                        </Button>
                       )}
                     </div>
                   </div>
@@ -1477,11 +1764,27 @@ function AdminUsersPage() {
             </CardContent>
           </Card>
           {totalPages > 1 && (
-            <div className="flex items-center justify-between mt-4 text-sm">
-              <span className="text-muted-foreground">Page {page} of {totalPages}</span>
+            <div className="mt-4 flex items-center justify-between text-xs text-black/45">
+              <span>Page {page} of {totalPages}</span>
               <div className="flex gap-2">
-                <Button size="sm" variant="outline" disabled={page <= 1} onClick={() => { setPage(p => p - 1); loadUsers(page - 1, search, tab === "admins" ? "Admin" : undefined); }}>Previous</Button>
-                <Button size="sm" variant="outline" disabled={page >= totalPages} onClick={() => { setPage(p => p + 1); loadUsers(page + 1, search, tab === "admins" ? "Admin" : undefined); }}>Next</Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={page <= 1}
+                  onClick={() => { setPage(p => p - 1); loadUsers(page - 1, search, tab === "admins" ? "Admin" : undefined); }}
+                  className={cn(softButton, "h-9 px-4")}
+                >
+                  <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" /> Previous
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={page >= totalPages}
+                  onClick={() => { setPage(p => p + 1); loadUsers(page + 1, search, tab === "admins" ? "Admin" : undefined); }}
+                  className={cn(softButton, "h-9 px-4")}
+                >
+                  Next <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </Button>
               </div>
             </div>
           )}
@@ -1491,52 +1794,74 @@ function AdminUsersPage() {
       <Dialog open={!!userDetail} onOpenChange={(o) => { if (!o) setUserDetail(null); }}>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>User Details</DialogTitle>
+            <DialogTitle className="flex items-center gap-2.5">
+              <span className={iconTile}>
+                <User className="h-[18px] w-[18px]" aria-hidden="true" />
+              </span>
+              User details
+            </DialogTitle>
           </DialogHeader>
           {userDetail && (
             <div className="space-y-5">
-              <div className="text-center">
-                <Avatar className="h-16 w-16 bg-gradient-to-br from-emerald-500 to-green-700 text-white mx-auto">
-                  <AvatarFallback className="bg-transparent text-white text-lg font-semibold">
-                    {initials(userDetail.firstName, userDetail.lastName)}
-                  </AvatarFallback>
-                </Avatar>
-                <h3 className="font-serif text-lg font-semibold mt-3">{userDetail.firstName} {userDetail.lastName}</h3>
-                <p className="text-sm text-muted-foreground">{userDetail.email}</p>
-                <div className="flex items-center justify-center gap-2 mt-2">
-                  <Badge variant="outline" className={userDetail.role === "Admin" ? "border-emerald-300 text-emerald-700" : ""}>
+              <div className="rounded-2xl bg-black/[0.025] p-5 text-center">
+                <div className="flex justify-center">
+                  <UserAvatar first={userDetail.firstName} last={userDetail.lastName} size="lg" />
+                </div>
+                <h3 className="mt-3 font-serif text-lg font-semibold">{userDetail.firstName} {userDetail.lastName}</h3>
+                <p className="text-sm text-black/45">{userDetail.email}</p>
+                <div className="mt-2.5 flex items-center justify-center gap-2">
+                  <span
+                    className={cn(
+                      "inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-medium",
+                      userDetail.role === "Admin" ? "bg-emerald-700 text-white" : "bg-emerald-100 text-emerald-900"
+                    )}
+                  >
                     {userDetail.role}
-                  </Badge>
+                  </span>
                   <StatusBadge status={userDetail.status} />
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-3 text-sm border-t pt-4">
-                <div>
-                  <div className="text-xs text-muted-foreground uppercase tracking-wide">Phone</div>
-                  <div className="font-medium mt-1">{userDetail.phoneNumber ?? "—"}</div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className={tileSurface}>
+                  <div className={tileLabel}>Phone</div>
+                  <div className="mt-1 text-sm font-semibold">{userDetail.phoneNumber ?? "—"}</div>
                 </div>
-                <div>
-                  <div className="text-xs text-muted-foreground uppercase tracking-wide">Joined</div>
-                  <div className="font-medium mt-1">{formatDate(userDetail.createdAt)}</div>
+                <div className={tileSurface}>
+                  <div className={tileLabel}>Joined</div>
+                  <div className="mt-1 text-sm font-semibold">{formatDate(userDetail.createdAt)}</div>
                 </div>
-                <div>
-                  <div className="text-xs text-muted-foreground uppercase tracking-wide">Last login</div>
-                  <div className="font-medium mt-1">{userDetail.lastLoginAt ? formatRelative(userDetail.lastLoginAt) : "—"}</div>
+                <div className={cn(tileSurface, "col-span-2")}>
+                  <div className={tileLabel}>Last login</div>
+                  <div className="mt-1 text-sm font-semibold">{userDetail.lastLoginAt ? formatRelative(userDetail.lastLoginAt) : "—"}</div>
                 </div>
               </div>
-              <div className="flex gap-2 pt-3 border-t">
+              <div className="flex gap-2">
                 {userDetail.status === "Active" && userDetail.role !== "Admin" && (
-                  <Button size="sm" className="flex-1 bg-amber-600 hover:bg-amber-700 text-white" onClick={() => { setUserDetail(null); setActionUser(userDetail); setActionType("suspend"); }}>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-11 flex-1 rounded-full border-amber-200 bg-amber-50 text-sm text-amber-800 hover:bg-amber-100 hover:text-amber-900"
+                    onClick={() => { setUserDetail(null); setActionUser(userDetail); setActionType("suspend"); }}
+                  >
                     Suspend
                   </Button>
                 )}
                 {(userDetail.status === "Suspended" || userDetail.status === "PendingVerification") && (
-                  <Button size="sm" className="flex-1 bg-emerald-700 hover:bg-emerald-800 text-white" onClick={() => { setUserDetail(null); setActionUser(userDetail); setActionType("activate"); }}>
+                  <Button
+                    size="sm"
+                    className="h-11 flex-1 rounded-full bg-emerald-700 text-sm text-white hover:bg-emerald-800"
+                    onClick={() => { setUserDetail(null); setActionUser(userDetail); setActionType("activate"); }}
+                  >
                     Activate
                   </Button>
                 )}
                 {userDetail.status !== "Blocked" && userDetail.role !== "Admin" && (
-                  <Button size="sm" className="flex-1 bg-rose-600 hover:bg-rose-700 text-white" onClick={() => { setUserDetail(null); setActionUser(userDetail); setActionType("block"); }}>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-11 flex-1 rounded-full border-rose-200 bg-rose-50 text-sm text-rose-700 hover:bg-rose-100 hover:text-rose-800"
+                    onClick={() => { setUserDetail(null); setActionUser(userDetail); setActionType("block"); }}
+                  >
                     Block
                   </Button>
                 )}
@@ -1553,77 +1878,114 @@ function AdminUsersPage() {
           </DialogHeader>
           {(actionType === "suspend" || actionType === "block") && (
             <div className="space-y-2">
-              <Label>Reason</Label>
+              <Label className="block text-xs font-medium text-black/60">Reason</Label>
               <Textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={3} placeholder="Reason for this action..." />
             </div>
           )}
           {actionType === "activate" && (
-            <p className="text-sm text-muted-foreground">This user will regain full access to their account immediately.</p>
+            <p className="text-sm text-black/55">This user will regain full access to their account immediately.</p>
           )}
           <DialogFooter>
-            <Button variant="outline" onClick={() => setActionUser(null)}>Cancel</Button>
-            <Button onClick={doAction} disabled={(actionType !== "activate" && !reason) || actionLoading} className={cn(
-              actionType === "activate" ? "bg-emerald-700 hover:bg-emerald-800 text-white" : "",
-              actionType === "suspend" ? "bg-amber-600 hover:bg-amber-700 text-white" : "",
-              actionType === "block" ? "bg-rose-600 hover:bg-rose-700 text-white" : ""
-            )}>{actionLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : `Confirm ${actionType}`}</Button>
+            <Button variant="outline" onClick={() => setActionUser(null)} className="h-11 rounded-full border-black/10 px-5 text-sm">
+              Cancel
+            </Button>
+            <Button
+              onClick={doAction}
+              disabled={(actionType !== "activate" && !reason) || actionLoading}
+              className={cn(
+                "h-11 gap-1.5 rounded-full px-5 text-sm text-white",
+                actionType === "activate" ? "bg-emerald-700 hover:bg-emerald-800" : "",
+                actionType === "suspend" ? "bg-amber-600 hover:bg-amber-700" : "",
+                actionType === "block" ? "bg-rose-600 hover:bg-rose-700" : ""
+              )}
+            >
+              {actionLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : `Confirm ${actionType}`}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
       <Dialog open={!!farmerDetail} onOpenChange={(o) => { if (!o) setFarmerDetail(null); }}>
-        <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
+        <DialogContent className="max-h-[85vh] max-w-lg overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Farmer Profile</DialogTitle>
+            <DialogTitle className="flex items-center gap-2.5">
+              <span className={iconTile}>
+                <Sprout className="h-[18px] w-[18px]" aria-hidden="true" />
+              </span>
+              Farmer profile
+            </DialogTitle>
           </DialogHeader>
           {farmerDetailLoading ? (
-            <Skeleton className="h-64 rounded-xl" />
+            <Skeleton className="h-64 rounded-2xl" />
           ) : farmerDetail ? (
-            <div className="space-y-6">
-              <div className="text-center">
-                <Avatar className="h-20 w-20 bg-gradient-to-br from-emerald-500 to-green-700 text-white mx-auto">
-                  <AvatarFallback className="bg-transparent text-white text-2xl font-serif">
-                    {initials(farmerDetail.firstName, farmerDetail.lastName)}
-                  </AvatarFallback>
-                </Avatar>
-                <h3 className="font-serif text-xl font-semibold mt-3">{farmerDetail.firstName} {farmerDetail.lastName}</h3>
-                <p className="text-sm text-muted-foreground">{farmerDetail.email}</p>
+            <div className="space-y-5">
+              <div className="rounded-2xl bg-black/[0.025] p-5 text-center">
+                <div className="flex justify-center">
+                  <UserAvatar first={farmerDetail.firstName} last={farmerDetail.lastName} size="xl" />
+                </div>
+                <h3 className="mt-3 font-serif text-xl font-semibold">{farmerDetail.firstName} {farmerDetail.lastName}</h3>
+                <p className="text-sm text-black/45">{farmerDetail.email}</p>
               </div>
-              <div className="grid grid-cols-3 gap-2">
-                <div className="text-center p-3 rounded-lg bg-emerald-50">
-                  <div className="text-2xl font-bold font-serif text-emerald-700">{farmerDetail.totalFarms}</div>
-                  <div className="text-xs text-muted-foreground uppercase tracking-wide">Farms</div>
-                </div>
-                <div className="text-center p-3 rounded-lg bg-emerald-50">
-                  <div className="text-2xl font-bold font-serif text-emerald-700">{farmerDetail.totalPolicies}</div>
-                  <div className="text-xs text-muted-foreground uppercase tracking-wide">Policies</div>
-                </div>
-                <div className="text-center p-3 rounded-lg bg-emerald-50">
-                  <div className="text-2xl font-bold font-serif text-emerald-700">{farmerDetail.totalClaims}</div>
-                  <div className="text-xs text-muted-foreground uppercase tracking-wide">Claims</div>
-                </div>
+              <div className="grid grid-cols-3 gap-2.5">
+                {[
+                  { label: "Farms", value: farmerDetail.totalFarms },
+                  { label: "Policies", value: farmerDetail.totalPolicies },
+                  { label: "Claims", value: farmerDetail.totalClaims },
+                ].map((s) => (
+                  <div key={s.label} className="rounded-2xl bg-black/[0.025] px-3 py-3.5 text-center">
+                    <div className="text-[1.6rem] font-semibold leading-none text-emerald-700">{s.value}</div>
+                    <div className={cn(tileLabel, "mt-1.5 block")}>{s.label}</div>
+                  </div>
+                ))}
               </div>
-              <div className="grid sm:grid-cols-2 gap-3 text-sm border-t pt-4">
-                <div>
-                  <div className="text-xs text-muted-foreground uppercase tracking-wide">Phone</div>
-                  <div className="font-medium mt-1">{farmerDetail.phoneNumber ?? "—"}</div>
+              <div className="grid gap-2.5 sm:grid-cols-2">
+                <div className={tileSurface}>
+                  <div className={tileLabel}>Phone</div>
+                  <div className="mt-1 text-sm font-semibold">{farmerDetail.phoneNumber ?? "—"}</div>
                 </div>
-                <div>
-                  <div className="text-xs text-muted-foreground uppercase tracking-wide">Joined</div>
-                  <div className="font-medium mt-1">{formatDate(farmerDetail.createdAt)}</div>
+                <div className={tileSurface}>
+                  <div className={tileLabel}>Joined</div>
+                  <div className="mt-1 text-sm font-semibold">{formatDate(farmerDetail.createdAt)}</div>
                 </div>
-                <div>
-                  <div className="text-xs text-muted-foreground uppercase tracking-wide">Last login</div>
-                  <div className="font-medium mt-1">{farmerDetail.lastLoginAt ? formatDate(farmerDetail.lastLoginAt) : "—"}</div>
+                <div className={cn(tileSurface, "sm:col-span-2")}>
+                  <div className={tileLabel}>Last login</div>
+                  <div className="mt-1 text-sm font-semibold">{farmerDetail.lastLoginAt ? formatDate(farmerDetail.lastLoginAt) : "—"}</div>
                 </div>
               </div>
             </div>
           ) : (
-            <p className="text-sm text-muted-foreground text-center py-4">Farmer not found.</p>
+            <p className="py-4 text-center text-sm text-black/45">Farmer not found.</p>
           )}
         </DialogContent>
       </Dialog>
     </div>
+  );
+}
+
+function UserAvatar({
+  first,
+  last,
+  size = "md",
+}: {
+  first?: string | null;
+  last?: string | null;
+  size?: "md" | "lg" | "xl";
+}) {
+  const sizes = {
+    md: "h-10 w-10 text-xs",
+    lg: "h-16 w-16 text-lg",
+    xl: "h-20 w-20 font-serif text-2xl",
+  };
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        "grid shrink-0 place-items-center rounded-full bg-emerald-700 font-semibold text-white shadow-sm shadow-emerald-700/25",
+        sizes[size]
+      )}
+    >
+      {initials(first ?? undefined, last ?? undefined)}
+    </span>
   );
 }
 
@@ -1666,54 +2028,77 @@ function AdminAuditPage() {
 
   return (
     <div>
-      <PageHeader title="Audit Logs" subtitle="Immutable trail of all admin actions." />
-      <div className="mb-5">
+      <FarmerPageHeader
+        title="Audit Logs"
+        subtitle="Immutable trail of all admin actions."
+      />
+      <div className="relative mb-5 w-full sm:max-w-md">
+        <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-black/35" aria-hidden="true" />
         <Input
           placeholder="Search by user, action or details..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className="h-11 max-w-md"
+          aria-label="Search audit logs"
+          className="h-11 bg-white pl-10"
         />
       </div>
 
       {loading ? (
-        <div className="space-y-2">
-          {Array.from({ length: 6 }).map((_, i) => (
-            <Skeleton key={i} className="h-16 rounded-lg" />
+        <div className="space-y-3">
+          {Array.from({ length: 5 }).map((_, i) => (
+            <Skeleton key={i} className="h-[5.5rem] rounded-[1.4rem]" />
           ))}
         </div>
+      ) : filtered.length === 0 ? (
+        <EmptyState
+          icon={ScrollText}
+          title="No audit logs found"
+          description={search ? "Try a different search term." : "Admin actions will appear here as they happen."}
+        />
       ) : (
-        <Card>
-          <CardContent className="p-0">
-            <div className="divide-y">
+        <Card className="overflow-hidden">
+          <CardContent className="p-2">
+            <div className="divide-y divide-black/[0.04]">
               {filtered.map((log) => (
                 <div
                   key={log.id}
-                  className="flex items-start gap-4 p-4 hover:bg-muted/40 cursor-pointer"
+                  role="button"
+                  tabIndex={0}
                   onClick={() => setDetailLogId(log.id)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      setDetailLogId(log.id);
+                    }
+                  }}
+                  className={cn(
+                    "flex cursor-pointer items-start gap-3.5 rounded-2xl px-3 py-3.5 transition-colors hover:bg-black/[0.025]",
+                    focusRing
+                  )}
                 >
-                  <div className="h-9 w-9 rounded-lg bg-emerald-100 grid place-items-center shrink-0">
-                    <ScrollText className="h-4 w-4 text-emerald-700" />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <Badge variant="outline" className="font-mono text-[10px]">
+                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-emerald-50 text-emerald-700">
+                    <ScrollText className="h-[18px] w-[18px]" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge variant="outline" className="rounded-full border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-mono text-[10px] text-emerald-800">
                         {log.action}
                       </Badge>
                       <span className="text-sm font-medium">{log.userName}</span>
                       {log.userRole && (
-                        <Badge variant="secondary" className="text-[9px] font-mono">{log.userRole}</Badge>
+                        <Badge variant="secondary" className="rounded-full bg-black/[0.05] px-2.5 py-0.5 font-mono text-[9px] text-black/55">
+                          {log.userRole}
+                        </Badge>
                       )}
-                      <span className="text-xs text-muted-foreground">
-                        on {log.resourceType}
-                      </span>
+                      <span className="text-xs text-black/45">on {log.resourceType}</span>
                     </div>
-                    <p className="text-sm text-foreground/90 mt-1">{log.details}</p>
-                    <div className="text-xs text-muted-foreground mt-1 flex gap-3">
+                    <p className="mt-1 text-sm text-foreground/85">{log.details}</p>
+                    <div className="mt-1 flex flex-wrap gap-x-3 text-xs text-black/45">
                       <span>{formatDate(log.timestamp, { dateStyle: "medium", timeStyle: "short" } as Intl.DateTimeFormatOptions)}</span>
                       <span>IP: {log.ipAddress}</span>
                     </div>
                   </div>
+                  <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-black/25" aria-hidden="true" />
                 </div>
               ))}
             </div>
@@ -1722,97 +2107,94 @@ function AdminAuditPage() {
       )}
 
       {totalPages > 1 && (
-        <div className="flex items-center justify-between mt-4 text-sm">
-          <span className="text-muted-foreground">Page {page} of {totalPages}</span>
+        <div className="mt-4 flex items-center justify-between text-xs text-black/45">
+          <span>Page {page} of {totalPages}</span>
           <div className="flex gap-2">
-            <Button size="sm" variant="outline" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</Button>
-            <Button size="sm" variant="outline" disabled={page >= totalPages} onClick={() => setPage(page + 1)}>Next</Button>
+            <Button size="sm" variant="outline" disabled={page <= 1} onClick={() => setPage(page - 1)} className={cn(softButton, "h-9 px-4")}>
+              <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" /> Previous
+            </Button>
+            <Button size="sm" variant="outline" disabled={page >= totalPages} onClick={() => setPage(page + 1)} className={cn(softButton, "h-9 px-4")}>
+              Next <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Button>
           </div>
         </div>
       )}
 
       <Dialog open={!!detailLogId} onOpenChange={(o) => { if (!o) { setDetailLogId(null); setLogDetail(null); } }}>
-        <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
+        <DialogContent className="max-h-[85vh] max-w-2xl overflow-y-auto">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <ScrollText className="h-5 w-5 text-emerald-600" />
-              Audit Log Detail
+            <DialogTitle className="flex items-center gap-2.5">
+              <span className={iconTile}>
+                <ScrollText className="h-[18px] w-[18px]" aria-hidden="true" />
+              </span>
+              Audit log detail
             </DialogTitle>
           </DialogHeader>
           {detailLoading ? (
             <div className="space-y-4">
-              <Skeleton className="h-5 w-1/3" />
-              <Skeleton className="h-20 w-full" />
-              <Skeleton className="h-20 w-full" />
-              <Skeleton className="h-20 w-full" />
+              <Skeleton className="h-16 w-full rounded-2xl" />
+              <Skeleton className="h-28 w-full rounded-2xl" />
+              <Skeleton className="h-28 w-full rounded-2xl" />
+              <Skeleton className="h-28 w-full rounded-2xl" />
             </div>
           ) : logDetail ? (
             <div className="space-y-5">
               {/* Action badge + description */}
-              <div className="flex items-start gap-3">
-                <Badge variant="outline" className="font-mono text-[10px] shrink-0">{logDetail.action}</Badge>
+              <div className="flex items-start gap-3 rounded-2xl bg-black/[0.025] p-4">
+                <Badge variant="outline" className="shrink-0 rounded-full border-emerald-200 bg-white px-2.5 py-0.5 font-mono text-[10px] text-emerald-800">
+                  {logDetail.action}
+                </Badge>
                 {logDetail.details && (
-                  <p className="text-sm text-foreground/80 leading-relaxed">{logDetail.details}</p>
+                  <p className="text-sm leading-relaxed text-foreground/80">{logDetail.details}</p>
                 )}
               </div>
 
               {/* WHO section */}
-              <div className="rounded-lg border bg-muted/30">
-                <div className="px-4 py-2.5 border-b flex items-center gap-2">
-                  <User className="h-3.5 w-3.5 text-muted-foreground" />
-                  <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Who</span>
+              <section>
+                <div className="mb-2.5 flex items-center gap-2">
+                  <User className="h-3.5 w-3.5 text-emerald-700" aria-hidden="true" />
+                  <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-black/40">Who</span>
                 </div>
-                <div className="grid grid-cols-2 gap-px bg-border/50">
-                  <div className="bg-background px-4 py-3">
-                    <div className="text-[11px] text-muted-foreground uppercase tracking-wide">User</div>
-                    <div className="text-sm font-medium mt-1">{logDetail.userName || "—"}</div>
-                  </div>
-                  <div className="bg-background px-4 py-3">
-                    <div className="text-[11px] text-muted-foreground uppercase tracking-wide">Role</div>
-                    <div className="text-sm font-medium mt-1">
-                      {logDetail.userRole ? (
-                        <Badge variant="secondary" className="text-[10px] font-mono">{logDetail.userRole}</Badge>
-                      ) : "—"}
-                    </div>
-                  </div>
-                  <div className="bg-background px-4 py-3">
-                    <div className="text-[11px] text-muted-foreground uppercase tracking-wide">IP Address</div>
-                    <div className="text-sm font-mono mt-1">{logDetail.ipAddress || "—"}</div>
-                  </div>
-                  <div className="bg-background px-4 py-3">
-                    <div className="text-[11px] text-muted-foreground uppercase tracking-wide">User Agent</div>
-                    <div className="text-[11px] font-mono mt-1 text-muted-foreground truncate" title={logDetail.userAgent ?? ""}>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <AuditFact label="User">{logDetail.userName || "—"}</AuditFact>
+                  <AuditFact label="Role">
+                    {logDetail.userRole ? (
+                      <Badge variant="secondary" className="rounded-full bg-black/[0.05] px-2.5 py-0.5 font-mono text-[10px] text-black/60">
+                        {logDetail.userRole}
+                      </Badge>
+                    ) : "—"}
+                  </AuditFact>
+                  <AuditFact label="IP address">
+                    <span className="font-mono text-xs">{logDetail.ipAddress || "—"}</span>
+                  </AuditFact>
+                  <AuditFact label="User agent">
+                    <span className="block truncate text-[11px] font-normal text-black/50" title={logDetail.userAgent ?? ""}>
                       {logDetail.userAgent || "—"}
-                    </div>
-                  </div>
+                    </span>
+                  </AuditFact>
                 </div>
-              </div>
+              </section>
 
               {/* WHAT section */}
-              <div className="rounded-lg border bg-muted/30">
-                <div className="px-4 py-2.5 border-b flex items-center gap-2">
-                  <FileText className="h-3.5 w-3.5 text-muted-foreground" />
-                  <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">What</span>
+              <section>
+                <div className="mb-2.5 flex items-center gap-2">
+                  <FileText className="h-3.5 w-3.5 text-emerald-700" aria-hidden="true" />
+                  <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-black/40">What</span>
                 </div>
-                <div className="grid grid-cols-2 gap-px bg-border/50">
-                  <div className="bg-background px-4 py-3">
-                    <div className="text-[11px] text-muted-foreground uppercase tracking-wide">Resource</div>
-                    <div className="text-sm font-medium mt-1">{logDetail.resourceType}</div>
-                  </div>
-                  <div className="bg-background px-4 py-3">
-                    <div className="text-[11px] text-muted-foreground uppercase tracking-wide">Resource ID</div>
-                    <div className="text-sm font-mono mt-1 truncate" title={logDetail.resourceId ?? ""}>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <AuditFact label="Resource">{logDetail.resourceType}</AuditFact>
+                  <AuditFact label="Resource ID">
+                    <span className="break-all font-mono text-xs">
                       {logDetail.resourceId ? (
                         <span className="text-xs">{logDetail.resourceId.length > 20 ? logDetail.resourceId.slice(0, 8) + "…" + logDetail.resourceId.slice(-6) : logDetail.resourceId}</span>
                       ) : "—"}
-                    </div>
-                  </div>
-                  <div className="bg-background px-4 py-3 col-span-2">
-                    <div className="text-[11px] text-muted-foreground uppercase tracking-wide">Timestamp</div>
-                    <div className="text-sm font-medium mt-1">{formatDate(logDetail.timestamp, { dateStyle: "full", timeStyle: "medium" } as Intl.DateTimeFormatOptions)}</div>
-                  </div>
+                    </span>
+                  </AuditFact>
+                  <AuditFact label="Timestamp" className="col-span-2">
+                    {formatDate(logDetail.timestamp, { dateStyle: "full", timeStyle: "medium" } as Intl.DateTimeFormatOptions)}
+                  </AuditFact>
                 </div>
-              </div>
+              </section>
 
               {/* CHANGES section — only if oldValues or newValues exist */}
               {(logDetail.oldValues || logDetail.newValues) && (() => {
@@ -1823,21 +2205,23 @@ function AdminAuditPage() {
                 const allKeys = [...new Set([...Object.keys(oldVals), ...Object.keys(newVals)])];
                 if (allKeys.length === 0) return null;
                 return (
-                  <div className="rounded-lg border bg-muted/30">
-                    <div className="px-4 py-2.5 border-b flex items-center gap-2">
-                      <ArrowRight className="h-3.5 w-3.5 text-muted-foreground" />
-                      <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Changes</span>
+                  <section>
+                    <div className="mb-2.5 flex flex-wrap items-center gap-2">
+                      <ArrowRight className="h-3.5 w-3.5 text-emerald-700" aria-hidden="true" />
+                      <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-black/40">Changes</span>
                       {logDetail.changedColumns && (
-                        <Badge variant="outline" className="text-[9px] font-mono ml-auto">{logDetail.changedColumns}</Badge>
+                        <Badge variant="outline" className="ml-auto rounded-full bg-white px-2.5 py-0.5 font-mono text-[9px] text-black/55">
+                          {logDetail.changedColumns}
+                        </Badge>
                       )}
                     </div>
-                    <div className="overflow-x-auto">
+                    <div className="overflow-x-auto rounded-2xl ring-1 ring-black/[0.05]">
                       <table className="w-full text-sm">
                         <thead>
-                          <tr className="border-b bg-muted/50">
-                            <th className="text-left px-4 py-2 text-[11px] font-semibold text-muted-foreground uppercase tracking-wide w-1/4">Field</th>
-                            <th className="text-left px-4 py-2 text-[11px] font-semibold text-muted-foreground uppercase tracking-wide w-[37.5%]">Before</th>
-                            <th className="text-left px-4 py-2 text-[11px] font-semibold text-muted-foreground uppercase tracking-wide w-[37.5%]">After</th>
+                          <tr className="bg-black/[0.025]">
+                            <th className="w-1/4 px-4 py-2.5 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-black/40">Field</th>
+                            <th className="w-[37.5%] px-4 py-2.5 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-black/40">Before</th>
+                            <th className="w-[37.5%] px-4 py-2.5 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-black/40">After</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -1846,24 +2230,24 @@ function AdminAuditPage() {
                             const newVal = newVals[key];
                             const isChanged = JSON.stringify(oldVal) !== JSON.stringify(newVal);
                             return (
-                              <tr key={key} className={`border-b last:border-0 ${isChanged ? "" : "opacity-50"}`}>
-                                <td className="px-4 py-2 font-mono text-xs font-medium">{key}</td>
-                                <td className="px-4 py-2">
+                              <tr key={key} className={`border-t border-black/[0.04] ${isChanged ? "" : "opacity-50"}`}>
+                                <td className="px-4 py-2.5 font-mono text-xs font-medium">{key}</td>
+                                <td className="px-4 py-2.5">
                                   {oldVal !== undefined && oldVal !== null ? (
-                                    <span className="text-xs text-red-600 bg-red-50 px-1.5 py-0.5 rounded line-through">
+                                    <span className="rounded-full bg-rose-50 px-2 py-0.5 text-xs text-rose-700 line-through">
                                       {typeof oldVal === "object" ? JSON.stringify(oldVal) : String(oldVal)}
                                     </span>
                                   ) : (
-                                    <span className="text-xs text-muted-foreground">—</span>
+                                    <span className="text-xs text-black/35">—</span>
                                   )}
                                 </td>
-                                <td className="px-4 py-2">
+                                <td className="px-4 py-2.5">
                                   {newVal !== undefined && newVal !== null ? (
-                                    <span className="text-xs text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded font-medium">
+                                    <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-800">
                                       {typeof newVal === "object" ? JSON.stringify(newVal) : String(newVal)}
                                     </span>
                                   ) : (
-                                    <span className="text-xs text-muted-foreground">—</span>
+                                    <span className="text-xs text-black/35">—</span>
                                   )}
                                 </td>
                               </tr>
@@ -1872,45 +2256,59 @@ function AdminAuditPage() {
                         </tbody>
                       </table>
                     </div>
-                  </div>
+                  </section>
                 );
               })()}
 
               {/* REQUEST section */}
               {(logDetail.httpMethod || logDetail.httpPath || logDetail.correlationId) && (
-                <div className="rounded-lg border bg-muted/30">
-                  <div className="px-4 py-2.5 border-b flex items-center gap-2">
-                    <Globe className="h-3.5 w-3.5 text-muted-foreground" />
-                    <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Request</span>
+                <section>
+                  <div className="mb-2.5 flex items-center gap-2">
+                    <Globe className="h-3.5 w-3.5 text-emerald-700" aria-hidden="true" />
+                    <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-black/40">Request</span>
                   </div>
-                  <div className="grid grid-cols-2 gap-px bg-border/50">
+                  <div className="grid grid-cols-2 gap-2.5">
                     {logDetail.httpMethod && (
-                      <div className="bg-background px-4 py-3">
-                        <div className="text-[11px] text-muted-foreground uppercase tracking-wide">Method</div>
-                        <div className="text-sm font-mono font-bold mt-1">{logDetail.httpMethod}</div>
-                      </div>
+                      <AuditFact label="Method">
+                        <span className="font-mono font-bold">{logDetail.httpMethod}</span>
+                      </AuditFact>
                     )}
                     {logDetail.httpPath && (
-                      <div className={`bg-background px-4 py-3 ${logDetail.httpMethod ? "" : "col-span-2"}`}>
-                        <div className="text-[11px] text-muted-foreground uppercase tracking-wide">Path</div>
-                        <div className="text-xs font-mono mt-1 text-muted-foreground break-all">{logDetail.httpPath}</div>
-                      </div>
+                      <AuditFact label="Path" className={logDetail.httpMethod ? "" : "col-span-2"}>
+                        <span className="block break-all font-mono text-xs font-normal text-black/55">{logDetail.httpPath}</span>
+                      </AuditFact>
                     )}
                     {logDetail.correlationId && (
-                      <div className="bg-background px-4 py-3 col-span-2">
-                        <div className="text-[11px] text-muted-foreground uppercase tracking-wide">Correlation ID</div>
-                        <div className="text-xs font-mono mt-1 text-muted-foreground break-all">{logDetail.correlationId}</div>
-                      </div>
+                      <AuditFact label="Correlation ID" className="col-span-2">
+                        <span className="block break-all font-mono text-xs font-normal text-black/55">{logDetail.correlationId}</span>
+                      </AuditFact>
                     )}
                   </div>
-                </div>
+                </section>
               )}
             </div>
           ) : (
-            <p className="text-sm text-muted-foreground">Log not found.</p>
+            <p className="text-sm text-black/45">Log not found.</p>
           )}
         </DialogContent>
       </Dialog>
+    </div>
+  );
+}
+
+function AuditFact({
+  label,
+  children,
+  className,
+}: {
+  label: string;
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <div className={cn(tileSurface, className)}>
+      <div className={tileLabel}>{label}</div>
+      <div className="mt-1 break-words text-sm font-semibold">{children}</div>
     </div>
   );
 }
@@ -2051,104 +2449,119 @@ function AdminPoliciesPage() {
     { key: "all" as const, label: "All" },
   ];
 
+  const tabLabel = tab === "all" ? "all" : tab === "payment_received" ? "paid (awaiting)" : tab;
+
   return (
     <div>
-      <PageHeader
+      <FarmerPageHeader
         title="Policy Management"
         subtitle="Review, approve or reject crop insurance policies."
       />
 
       {/* Tab filter */}
-      <div className="flex items-center gap-2 mb-4">
-        {tabs.map((t) => (
-          <Button
-            key={t.key}
-            size="sm"
-            variant={tab === t.key ? "default" : "outline"}
-            onClick={() => { setTab(t.key); setPage(1); }}
-            className={tab === t.key ? "bg-emerald-700 hover:bg-emerald-800 text-white" : ""}
-          >
-            {t.label}
-            {t.count !== undefined && (
-              <Badge className="ml-1.5 bg-white/20 text-inherit" variant="secondary">{t.count}</Badge>
-            )}
-          </Button>
-        ))}
+      <div className="mb-4 overflow-x-auto pb-1">
+        <SegmentedControl
+          aria-label="Filter policies by status"
+          value={tab}
+          onValueChange={(v) => {
+            if (!v) return;
+            setTab(v as typeof tab);
+            setPage(1);
+          }}
+          className="relative isolate inline-flex min-w-max rounded-full bg-black/[0.045] p-1"
+        >
+          <SegmentedControlIndicator className="fc-seg-indicator" />
+          {tabs.map((t) => (
+            <SegmentedControlItem
+              key={t.key}
+              value={t.key}
+              className="relative z-10 flex cursor-pointer select-none items-center gap-1.5 whitespace-nowrap rounded-full px-4 py-2 text-sm font-medium text-black/55 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-emerald-600/50 data-checked:text-white"
+            >
+              {t.label}
+              {t.count !== undefined && (
+                <span className="rounded-full bg-white/25 px-1.5 text-[10px] font-semibold leading-4">{t.count}</span>
+              )}
+            </SegmentedControlItem>
+          ))}
+        </SegmentedControl>
       </div>
 
       {/* Policies table */}
-      <Card>
-        <CardContent className="p-0">
-          {loading ? (
-            <div className="p-6 space-y-3">
-              {Array.from({ length: 5 }).map((_, i) => (
-                <Skeleton key={i} className="h-12 w-full" />
-              ))}
-            </div>
-          ) : policies.length === 0 ? (
-            <div className="p-12 text-center text-muted-foreground">
-              No {tab === "all" ? "" : tab} policies found.
-            </div>
-          ) : (
+      {loading ? (
+        <Card>
+          <CardContent className="space-y-3 p-6">
+            {Array.from({ length: 5 }).map((_, i) => (
+              <Skeleton key={i} className="h-12 w-full rounded-2xl" />
+            ))}
+          </CardContent>
+        </Card>
+      ) : policies.length === 0 ? (
+        <EmptyState
+          icon={FileText}
+          title={`No ${tabLabel} policies found`}
+          description="Policies will appear here as farmers buy and pay for plans."
+        />
+      ) : (
+        <Card className="overflow-hidden">
+          <CardContent className="p-0">
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b bg-muted/50">
-                    <th className="text-left p-3 font-medium">Farmer</th>
-                    <th className="text-left p-3 font-medium">Policy #</th>
-                    <th className="text-left p-3 font-medium">Crop</th>
-                    <th className="text-left p-3 font-medium">Premium</th>
-                    <th className="text-left p-3 font-medium">Sum Insured</th>
-                    <th className="text-left p-3 font-medium">Start</th>
-                    <th className="text-left p-3 font-medium">Status</th>
-                    <th className="text-left p-3 font-medium">Payment</th>
+                  <tr className="border-b border-black/[0.04] bg-black/[0.02]">
+                    {["Farmer", "Policy #", "Crop", "Premium", "Sum insured", "Start", "Status", "Payment"].map((h) => (
+                      <th key={h} className="whitespace-nowrap px-3 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-black/40">
+                        {h}
+                      </th>
+                    ))}
                     {(tab === "pending" || tab === "payment_received" || tab === "active") && (
-                      <th className="text-right p-3 font-medium">Actions</th>
+                      <th className="px-3 py-3 text-right text-[11px] font-semibold uppercase tracking-[0.12em] text-black/40">
+                        Actions
+                      </th>
                     )}
                   </tr>
                 </thead>
                 <tbody>
                   {policies.map((p) => (
-                    <tr key={p.id} className="border-b last:border-0 hover:bg-muted/30">
-                      <td className="p-3">
+                    <tr key={p.id} className="border-b border-black/[0.04] transition-colors last:border-0 hover:bg-black/[0.018]">
+                      <td className="px-3 py-3.5">
                         <div className="font-medium">{p.farmerName}</div>
-                        <div className="text-xs text-muted-foreground">{p.farmerEmail}</div>
+                        <div className="text-xs text-black/45">{p.farmerEmail}</div>
                       </td>
-                      <td className="p-3 font-mono text-xs">{p.policyNumber}</td>
-                      <td className="p-3">{p.cropType}</td>
-                      <td className="p-3">{formatINR(p.premium)}</td>
-                      <td className="p-3 text-emerald-700 font-medium">{formatINR(p.sumInsured)}</td>
-                      <td className="p-3 text-xs">{formatDate(p.startDate)}</td>
-                      <td className="p-3"><StatusBadge status={p.status} /></td>
-                      <td className="p-3">
-                        <Badge
-                          variant={p.paymentStatus === "Paid" ? "default" : "outline"}
-                          className={p.paymentStatus === "Paid"
-                            ? "bg-emerald-100 text-emerald-800 border-emerald-200"
-                            : "text-amber-700 border-amber-200"}
+                      <td className="whitespace-nowrap px-3 py-3.5 font-mono text-xs">{p.policyNumber}</td>
+                      <td className="px-3 py-3.5">{p.cropType}</td>
+                      <td className="whitespace-nowrap px-3 py-3.5">{formatINR(p.premium)}</td>
+                      <td className="whitespace-nowrap px-3 py-3.5 font-semibold text-emerald-700">{formatINR(p.sumInsured)}</td>
+                      <td className="whitespace-nowrap px-3 py-3.5 text-xs">{formatDate(p.startDate)}</td>
+                      <td className="px-3 py-3.5"><StatusBadge status={p.status} /></td>
+                      <td className="px-3 py-3.5">
+                        <span
+                          className={cn(
+                            "inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-medium",
+                            p.paymentStatus === "Paid" ? "bg-emerald-100 text-emerald-900" : "bg-amber-100 text-amber-900"
+                          )}
                         >
                           {p.paymentStatus}
-                        </Badge>
+                        </span>
                       </td>
                       {(tab === "pending" || tab === "payment_received" || tab === "active") && (
-                        <td className="p-3 text-right">
-                          <div className="flex gap-1 justify-end">
+                        <td className="px-3 py-3.5 text-right">
+                          <div className="flex justify-end gap-1.5">
                             {tab === "payment_received" && (
                               <>
                                 <Button
                                   size="sm"
-                                  className="bg-emerald-700 hover:bg-emerald-800 text-white gap-1 h-8"
+                                  className="h-8 gap-1 rounded-full bg-emerald-700 px-3.5 text-xs text-white hover:bg-emerald-800"
                                   onClick={() => { setSelectedPolicy(p); setApproveOpen(true); }}
                                 >
-                                  <CheckCircle2 className="h-3.5 w-3.5" /> Approve
+                                  <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" /> Approve
                                 </Button>
                                 <Button
                                   size="sm"
                                   variant="outline"
-                                  className="text-rose-600 hover:bg-rose-50 border-rose-200 gap-1 h-8"
+                                  className={cn(softButton, "h-8 gap-1 border-rose-200 px-3.5 text-rose-600 hover:bg-rose-50 hover:text-rose-700")}
                                   onClick={() => { setSelectedPolicy(p); setRejectOpen(true); }}
                                 >
-                                  <XCircle className="h-3.5 w-3.5" /> Reject
+                                  <XCircle className="h-3.5 w-3.5" aria-hidden="true" /> Reject
                                 </Button>
                               </>
                             )}
@@ -2156,20 +2569,20 @@ function AdminPoliciesPage() {
                               <Button
                                 size="sm"
                                 variant="outline"
-                                className="text-rose-600 hover:bg-rose-50 border-rose-200 gap-1 h-8"
+                                className={cn(softButton, "h-8 gap-1 border-rose-200 px-3.5 text-rose-600 hover:bg-rose-50 hover:text-rose-700")}
                                 onClick={() => { setSelectedPolicy(p); setRejectOpen(true); }}
                               >
-                                <XCircle className="h-3.5 w-3.5" /> Reject
+                                <XCircle className="h-3.5 w-3.5" aria-hidden="true" /> Reject
                               </Button>
                             )}
                             {tab === "active" && (
                               <Button
                                 size="sm"
                                 variant="outline"
-                                className="text-amber-600 hover:bg-amber-50 border-amber-200 gap-1 h-8"
+                                className={cn(softButton, "h-8 gap-1 border-amber-200 px-3.5 text-amber-700 hover:bg-amber-50 hover:text-amber-800")}
                                 onClick={() => { setSelectedPolicy(p); setCancelOpen(true); }}
                               >
-                                <Power className="h-3.5 w-3.5" /> Cancel
+                                <Power className="h-3.5 w-3.5" aria-hidden="true" /> Cancel
                               </Button>
                             )}
                           </div>
@@ -2180,122 +2593,149 @@ function AdminPoliciesPage() {
                 </tbody>
               </table>
             </div>
-          )}
-        </CardContent>
-      </Card>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Pagination */}
       {totalPages > 1 && (
-        <div className="flex justify-between items-center mt-4">
-          <span className="text-sm text-muted-foreground">Page {page} of {totalPages}</span>
+        <div className="mt-4 flex items-center justify-between text-xs text-black/45">
+          <span>Page {page} of {totalPages}</span>
           <div className="flex gap-2">
-            <Button size="sm" variant="outline" disabled={page <= 1} onClick={() => { setPage(page - 1); loadPolicies(page - 1, tab); }}>Previous</Button>
-            <Button size="sm" variant="outline" disabled={page >= totalPages} onClick={() => { setPage(page + 1); loadPolicies(page + 1, tab); }}>Next</Button>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={page <= 1}
+              onClick={() => { setPage(page - 1); loadPolicies(page - 1, tab); }}
+              className={cn(softButton, "h-9 px-4")}
+            >
+              <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" /> Previous
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={page >= totalPages}
+              onClick={() => { setPage(page + 1); loadPolicies(page + 1, tab); }}
+              className={cn(softButton, "h-9 px-4")}
+            >
+              Next <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Button>
           </div>
         </div>
       )}
 
       {/* Manual lookup section */}
-      <div className="mt-8">
-        <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-3">Look up by Policy ID</h3>
-        <div className="flex gap-3">
-          <div className="relative flex-1 max-w-md">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-              placeholder="Enter policy ID..."
-              value={searchId}
-              onChange={(e) => setSearchId(e.target.value)}
-              className="pl-9 h-11"
-              onKeyDown={(e) => { if (e.key === "Enter") lookup(); }}
-            />
+      <Card className="mt-6">
+        <CardContent className="p-5 sm:p-6">
+          <CardHeading
+            icon={Search}
+            title="Look up by policy ID"
+            subtitle="Find and act on any policy directly"
+          />
+          <div className="mt-5 flex flex-col gap-3 sm:flex-row">
+            <div className="relative w-full sm:max-w-md sm:flex-1">
+              <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-black/35" aria-hidden="true" />
+              <Input
+                placeholder="Enter policy ID..."
+                value={searchId}
+                onChange={(e) => setSearchId(e.target.value)}
+                aria-label="Policy ID"
+                className="h-11 bg-white pl-10"
+                onKeyDown={(e) => { if (e.key === "Enter") lookup(); }}
+              />
+            </div>
+            <Button onClick={lookup} disabled={lookupLoading || !searchId.trim()} className={cn(primaryButton, "justify-center")}>
+              {lookupLoading ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <>
+                  <Search className="h-4 w-4" aria-hidden="true" /> Search
+                </>
+              )}
+            </Button>
           </div>
-          <Button onClick={lookup} disabled={lookupLoading || !searchId.trim()} className="h-11">
-            {lookupLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Search"}
-          </Button>
-        </div>
 
-        {lookupPolicy && (
-          <Card className="mt-4">
-            <CardContent className="p-6">
-              <div className="flex items-start justify-between mb-4">
-                <div>
+          {lookupPolicy && (
+            <div className="mt-5 rounded-2xl bg-black/[0.025] p-4 sm:p-5">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
                   <h4 className="font-serif text-lg font-semibold">{lookupPolicy.cropType} · {lookupPolicy.provider}</h4>
-                  <p className="text-sm text-muted-foreground">Policy #{lookupPolicy.policyNumber} · Farm: {lookupPolicy.farmName}</p>
+                  <p className="text-sm text-black/45">Policy #{lookupPolicy.policyNumber} · Farm: {lookupPolicy.farmName}</p>
                 </div>
                 <div className="flex items-center gap-2">
-                  <Badge
-                    variant={lookupIsPaid ? "default" : "outline"}
-                    className={lookupIsPaid
-                      ? "bg-emerald-100 text-emerald-800 border-emerald-200"
-                      : "text-amber-700 border-amber-200"}
+                  <span
+                    className={cn(
+                      "inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-medium",
+                      lookupIsPaid ? "bg-emerald-100 text-emerald-900" : "bg-amber-100 text-amber-900"
+                    )}
                   >
                     {lookupIsPaid ? "Paid" : "Unpaid"}
-                  </Badge>
+                  </span>
                   <StatusBadge status={lookupPolicy.status} />
                 </div>
               </div>
-              <div className="grid sm:grid-cols-3 gap-4 text-sm mb-4">
-                <div>
-                  <div className="text-xs text-muted-foreground uppercase tracking-wide">Coverage</div>
-                  <div className="font-semibold mt-1">{formatINR(lookupPolicy.coverageAmount)}</div>
+              <div className="mb-4 mt-4 grid gap-3 sm:grid-cols-3">
+                <div className={tileSurface}>
+                  <div className={tileLabel}>Coverage</div>
+                  <div className="mt-1 text-sm font-semibold">{formatINR(lookupPolicy.coverageAmount)}</div>
                 </div>
-                <div>
-                  <div className="text-xs text-muted-foreground uppercase tracking-wide">Premium</div>
-                  <div className="font-semibold mt-1">{formatINR(lookupPolicy.premium)}</div>
+                <div className={tileSurface}>
+                  <div className={tileLabel}>Premium</div>
+                  <div className="mt-1 text-sm font-semibold">{formatINR(lookupPolicy.premium)}</div>
                 </div>
-                <div>
-                  <div className="text-xs text-muted-foreground uppercase tracking-wide">Sum insured</div>
-                  <div className="font-semibold mt-1 text-emerald-700">{formatINR(lookupPolicy.sumInsured)}</div>
+                <div className={tileSurface}>
+                  <div className={tileLabel}>Sum insured</div>
+                  <div className="mt-1 text-sm font-semibold text-emerald-700">{formatINR(lookupPolicy.sumInsured)}</div>
                 </div>
               </div>
               {lookupPolicy.status === "PaymentReceived" && (
-                <div className="flex gap-2 pt-4 border-t">
+                <div className="flex flex-wrap gap-2 border-t border-black/[0.06] pt-4">
                   <Button
                     onClick={() => { setSelectedPolicy(lookupPolicy); setApproveOpen(true); }}
-                    className="bg-emerald-700 hover:bg-emerald-800 text-white gap-1.5"
+                    className={cn(primaryButton, "gap-1.5")}
                   >
-                    <CheckCircle2 className="h-4 w-4" /> Approve policy
+                    <CheckCircle2 className="h-4 w-4" aria-hidden="true" /> Approve policy
                   </Button>
                   <Button
                     onClick={() => { setSelectedPolicy(lookupPolicy); setRejectOpen(true); }}
                     variant="outline"
-                    className="text-rose-600 hover:bg-rose-50 border-rose-200 gap-1.5"
+                    className="h-11 gap-1.5 rounded-full border-rose-200 px-5 text-sm text-rose-600 hover:bg-rose-50 hover:text-rose-700"
                   >
-                    <XCircle className="h-4 w-4" /> Reject policy
+                    <XCircle className="h-4 w-4" aria-hidden="true" /> Reject policy
                   </Button>
                 </div>
               )}
               {lookupPolicy.status === "Pending" && (
-                <div className="flex gap-2 pt-4 border-t">
+                <div className="flex flex-wrap gap-2 border-t border-black/[0.06] pt-4">
                   <Button
                     onClick={() => { setSelectedPolicy(lookupPolicy); setRejectOpen(true); }}
                     variant="outline"
-                    className="text-rose-600 hover:bg-rose-50 border-rose-200 gap-1.5"
+                    className="h-11 gap-1.5 rounded-full border-rose-200 px-5 text-sm text-rose-600 hover:bg-rose-50 hover:text-rose-700"
                   >
-                    <XCircle className="h-4 w-4" /> Reject policy
+                    <XCircle className="h-4 w-4" aria-hidden="true" /> Reject policy
                   </Button>
                 </div>
               )}
               {lookupPolicy.status === "Active" && (
-                <div className="flex gap-2 pt-4 border-t">
+                <div className="flex flex-wrap items-center gap-2 border-t border-black/[0.06] pt-4">
                   {lookupPolicy.approvedByName && (
-                    <span className="text-sm text-muted-foreground mr-auto">
+                    <span className="mr-auto text-sm text-black/45">
                       Approved by {lookupPolicy.approvedByName} on {formatDate(lookupPolicy.approvedAt)}
                     </span>
                   )}
                   <Button
                     onClick={() => { setSelectedPolicy(lookupPolicy); setCancelOpen(true); }}
                     variant="outline"
-                    className="text-amber-600 hover:bg-amber-50 border-amber-200 gap-1.5"
+                    className="h-11 gap-1.5 rounded-full border-amber-200 px-5 text-sm text-amber-700 hover:bg-amber-50 hover:text-amber-800"
                   >
-                    <Power className="h-4 w-4" /> Cancel policy
+                    <Power className="h-4 w-4" aria-hidden="true" /> Cancel policy
                   </Button>
                 </div>
               )}
-            </CardContent>
-          </Card>
-        )}
-      </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
       {/* Approve dialog */}
       <Dialog open={approveOpen} onOpenChange={setApproveOpen}>
@@ -2303,12 +2743,14 @@ function AdminPoliciesPage() {
           <DialogHeader>
             <DialogTitle>Approve policy</DialogTitle>
           </DialogHeader>
-          <p className="text-sm text-muted-foreground">
-            This will activate policy <strong>#{selectedPolicy?.policyNumber}</strong> for {selectedPolicy?.farmName}.
+          <p className="text-sm text-black/55">
+            This will activate policy <strong className="text-foreground">#{selectedPolicy?.policyNumber}</strong> for {selectedPolicy?.farmName}.
           </p>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setApproveOpen(false)}>Cancel</Button>
-            <Button onClick={doApprove} disabled={busy} className="bg-emerald-700 hover:bg-emerald-800 text-white">
+            <Button variant="outline" onClick={() => setApproveOpen(false)} className="h-11 rounded-full border-black/10 px-5 text-sm">
+              Cancel
+            </Button>
+            <Button onClick={doApprove} disabled={busy} className={primaryButton}>
               {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Confirm approve"}
             </Button>
           </DialogFooter>
@@ -2322,7 +2764,7 @@ function AdminPoliciesPage() {
             <DialogTitle>Reject policy</DialogTitle>
           </DialogHeader>
           <div className="space-y-3">
-            <Label>Rejection reason</Label>
+            <Label className="block text-xs font-medium text-black/60">Rejection reason</Label>
             <Textarea
               value={rejectReason}
               onChange={(e) => setRejectReason(e.target.value)}
@@ -2331,14 +2773,20 @@ function AdminPoliciesPage() {
               autoFocus
             />
             {selectedIsPaid && (
-              <p className="text-xs text-amber-600 bg-amber-50 p-2 rounded">
+              <p className="rounded-2xl bg-amber-50 p-3 text-xs text-amber-800 ring-1 ring-amber-200/70">
                 This policy has a confirmed payment. A refund will be initiated automatically.
               </p>
             )}
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setRejectOpen(false)}>Cancel</Button>
-            <Button onClick={doReject} disabled={busy || !rejectReason} className="bg-rose-600 hover:bg-rose-700 text-white">
+            <Button variant="outline" onClick={() => setRejectOpen(false)} className="h-11 rounded-full border-black/10 px-5 text-sm">
+              Cancel
+            </Button>
+            <Button
+              onClick={doReject}
+              disabled={busy || !rejectReason}
+              className="h-11 gap-1.5 rounded-full bg-rose-600 px-5 text-sm text-white hover:bg-rose-700"
+            >
               {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Confirm reject"}
             </Button>
           </DialogFooter>
@@ -2352,10 +2800,10 @@ function AdminPoliciesPage() {
             <DialogTitle>Cancel active policy</DialogTitle>
           </DialogHeader>
           <div className="space-y-3">
-            <p className="text-sm text-muted-foreground">
-              This will cancel policy <strong>#{selectedPolicy?.policyNumber}</strong> and deactivate it.
+            <p className="text-sm text-black/55">
+              This will cancel policy <strong className="text-foreground">#{selectedPolicy?.policyNumber}</strong> and deactivate it.
             </p>
-            <Label>Cancellation reason</Label>
+            <Label className="block text-xs font-medium text-black/60">Cancellation reason</Label>
             <Textarea
               value={cancelReason}
               onChange={(e) => setCancelReason(e.target.value)}
@@ -2364,14 +2812,20 @@ function AdminPoliciesPage() {
               autoFocus
             />
             {selectedIsPaid && (
-              <p className="text-xs text-amber-600 bg-amber-50 p-2 rounded">
+              <p className="rounded-2xl bg-amber-50 p-3 text-xs text-amber-800 ring-1 ring-amber-200/70">
                 This policy has a confirmed payment. A refund will be initiated automatically.
               </p>
             )}
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setCancelOpen(false)}>Cancel</Button>
-            <Button onClick={doCancel} disabled={busy || !cancelReason} className="bg-amber-600 hover:bg-amber-700 text-white">
+            <Button variant="outline" onClick={() => setCancelOpen(false)} className="h-11 rounded-full border-black/10 px-5 text-sm">
+              Cancel
+            </Button>
+            <Button
+              onClick={doCancel}
+              disabled={busy || !cancelReason}
+              className="h-11 gap-1.5 rounded-full bg-amber-600 px-5 text-sm text-white hover:bg-amber-700"
+            >
               {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Confirm cancel policy"}
             </Button>
           </DialogFooter>
