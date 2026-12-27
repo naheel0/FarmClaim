@@ -19,7 +19,12 @@ import type {
   UserDto,
 } from "./types";
 
-export const API_BASE = (typeof process !== "undefined" && process.env.NEXT_PUBLIC_API_BASE_URL) || "https://localhost:7251";
+// ponytail: same-origin by default. The API's auth cookie is
+// `accessToken=...; Path=/; Secure; SameSite=Strict; HttpOnly` and the browser will
+// not store/send that cross-site, so the browser talks to THIS origin and Next's
+// rewrites (next.config.ts: /api/:path*, /hubs/:path*) proxy to the backend.
+// Only set NEXT_PUBLIC_API_BASE_URL when the API is genuinely same-site.
+export const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "";
 
 const USER_KEY = "farmclaim.user";
 
@@ -72,11 +77,32 @@ class ApiError extends Error {
 let isRefreshing = false;
 let refreshPromise: Promise<void> | null = null;
 
-function clearAuth() {
+export function clearAuth() {
   setSession(null);
   setStoredUser(null);
-  if (typeof window !== "undefined") {
-    window.location.hash = "/login";
+  if (typeof window === "undefined") return;
+  // The `storage` event only fires cross-tab, so a same-tab session purge has to
+  // poke the Zustand store directly — otherwise `user` stays set, the router keeps
+  // treating us as signed in, and SignalR keeps negotiating with a dead cookie.
+  window.dispatchEvent(new Event("farmclaim:auth-cleared"));
+  window.location.hash = "/login";
+}
+
+// Shared with the REST client below so a hub 401 and an API 401 can't rotate the
+// refresh cookie twice at once. Resolves false when the refresh cookie is dead.
+export async function refreshSession(): Promise<boolean> {
+  try {
+    if (!isRefreshing) {
+      isRefreshing = true;
+      refreshPromise = doRefresh();
+    }
+    await refreshPromise;
+    return true;
+  } catch {
+    return false;
+  } finally {
+    isRefreshing = false;
+    refreshPromise = null;
   }
 }
 

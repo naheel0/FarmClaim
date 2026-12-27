@@ -63,6 +63,9 @@ interface AppState {
 let _hashChangeHandler: (() => void) | null = null;
 let _popStateHandler: (() => void) | null = null;
 let _storageHandler: ((e: StorageEvent) => void) | null = null;
+// Same-tab session purge (api.ts clearAuth) — `storage` never fires in the tab
+// that made the change, so api.ts dispatches this event instead.
+let _authClearedHandler: (() => void) | null = null;
 
 export const useApp = create<AppState>((set, get) => ({
   route: typeof window !== "undefined" ? parseHash() : { path: "/", params: {}, query: {} },
@@ -125,6 +128,9 @@ export const useApp = create<AppState>((set, get) => ({
       }
     };
     window.addEventListener("storage", _storageHandler);
+
+    _authClearedHandler = () => set({ user: null });
+    window.addEventListener("farmclaim:auth-cleared", _authClearedHandler);
 
     const user = getStoredUser();
     const expired = isTokenExpired();

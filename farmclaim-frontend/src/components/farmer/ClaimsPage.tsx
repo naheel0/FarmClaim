@@ -10,13 +10,22 @@ import type {
   IncidentType,
   PolicyResponseDto,
 } from "@/lib/types";
-import { PageHeader } from "@/components/layout/DashboardShell";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/skeleton";
+import {
+  CardHeading,
+  EmptyState,
+  FarmerPageHeader,
+  StatCard,
+  primaryButton,
+  softButton,
+  tileLabel,
+  tileSurface,
+} from "@/components/farmer/farmer-ui";
 import {
   Select,
   SelectContent,
@@ -25,6 +34,12 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { StatusBadge, IncidentBadge, incidentLabel } from "@/components/shared/badges";
+import { IncidentIcon } from "@/components/shared/incident-icon";
+import {
+  SegmentedControl,
+  SegmentedControlIndicator,
+  SegmentedControlItem,
+} from "@ui-sdk/react/segmented-control";
 import {
   Dialog,
   DialogContent,
@@ -68,22 +83,27 @@ import {
   CloudDrizzle,
   MapPin,
   Upload,
+  FileText,
+  CheckCircle2,
+  ChevronRight,
 } from "lucide-react";
 import { formatDate, formatINR, formatRelative, cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { motion } from "framer-motion";
 
-const incidentTypes: { value: IncidentType; label: string; emoji: string }[] = [
-  { value: "Flood", label: "Flood", emoji: "🌊" },
-  { value: "Drought", label: "Drought", emoji: "🏜️" },
-  { value: "HeavyRain", label: "Heavy Rain", emoji: "🌧️" },
-  { value: "Hail", label: "Hail", emoji: "❄️" },
-  { value: "Frost", label: "Frost", emoji: "🥶" },
-  { value: "PestInfestation", label: "Pest Infestation", emoji: "🐛" },
-  { value: "Fire", label: "Fire", emoji: "🔥" },
-  { value: "Windstorm", label: "Windstorm", emoji: "💨" },
-  { value: "Other", label: "Other", emoji: "⚠️" },
+const incidentTypes: { value: IncidentType; label: string }[] = [
+  { value: "Flood", label: "Flood" },
+  { value: "Drought", label: "Drought" },
+  { value: "HeavyRain", label: "Heavy Rain" },
+  { value: "Hail", label: "Hail" },
+  { value: "Frost", label: "Frost" },
+  { value: "PestInfestation", label: "Pest Infestation" },
+  { value: "Fire", label: "Fire" },
+  { value: "Windstorm", label: "Windstorm" },
+  { value: "Other", label: "Other" },
 ];
+
+const claimFilters = ["All", "Pending", "UnderReview", "Approved", "Rejected", "Paid"] as const;
 
 export function ClaimsPage() {
   const navigate = useApp((s) => s.navigate);
@@ -111,101 +131,154 @@ export function ClaimsPage() {
   }
 
   const filtered = filter === "All" ? claims : claims.filter((c) => c.status === filter);
+  const openClaims = claims.filter((c) => c.status === "Pending" || c.status === "UnderReview");
+  const approvedClaims = claims.filter((c) => c.status === "Approved" || c.status === "Paid");
+  const paidClaims = claims.filter((c) => c.status === "Paid");
+  const totalReceived = paidClaims.reduce((sum, c) => sum + (c.approvedAmount ?? 0), 0);
+  const filterLabel = filter === "All" ? "claims" : `${filter === "UnderReview" ? "under review" : filter.toLowerCase()} claims`;
 
   return (
     <div>
-      <PageHeader
-        title="My Claims"
+      <FarmerPageHeader
+        title="My claims"
         subtitle="Track every claim from submission to payout."
         actions={
           <Button
             onClick={() => navigate("/dashboard/claims/new")}
-            className="bg-emerald-700 hover:bg-emerald-800 text-white gap-1.5"
+            className={primaryButton}
           >
-            <Plus className="h-4 w-4" /> File new claim
+            <Plus className="h-4 w-4" aria-hidden="true" /> File new claim
           </Button>
         }
       />
 
+      {!loading && claims.length > 0 && (
+        <div className="mb-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <StatCard
+            dark
+            label="Total claims"
+            value={claims.length}
+            note={
+              openClaims.length
+                ? `${openClaims.length} awaiting review`
+                : "Nothing awaiting review"
+            }
+            icon={ClipboardList}
+          />
+          <StatCard
+            label="Awaiting review"
+            value={openClaims.length}
+            note="Pending or under review"
+            icon={Clock}
+          />
+          <StatCard
+            label="Approved"
+            value={approvedClaims.length}
+            note={`${paidClaims.length} paid out`}
+            icon={CheckCircle2}
+          />
+          <StatCard
+            label="Total received"
+            value={formatINR(totalReceived)}
+            note={`${paidClaims.length} paid claim${paidClaims.length === 1 ? "" : "s"}`}
+            icon={IndianRupee}
+          />
+        </div>
+      )}
+
       {/* Filter tabs */}
-      <div className="flex gap-1.5 mb-5 overflow-x-auto pb-1">
-        {["All", "Pending", "UnderReview", "Approved", "Rejected", "Paid"].map((s) => (
-          <button
-            key={s}
-            onClick={() => setFilter(s)}
-            className={cn(
-              "px-3.5 py-1.5 rounded-full text-sm font-medium whitespace-nowrap transition-colors",
-              filter === s
-                ? "bg-emerald-700 text-white"
-                : "bg-card text-muted-foreground hover:bg-foreground/5"
-            )}
-          >
-            {s === "UnderReview" ? "Under Review" : s}
-          </button>
-        ))}
+      <div className="mb-5 overflow-x-auto pb-1">
+        <SegmentedControl
+          aria-label="Filter claims by status"
+          value={filter}
+          onValueChange={(v) => v && setFilter(v)}
+          className="relative isolate inline-flex min-w-max rounded-full bg-black/[0.045] p-1"
+        >
+          <SegmentedControlIndicator className="fc-seg-indicator" />
+          {claimFilters.map((s) => (
+            <SegmentedControlItem
+              key={s}
+              value={s}
+              className="relative z-10 cursor-pointer select-none whitespace-nowrap rounded-full px-4 py-2 text-sm font-medium text-black/55 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-emerald-600/50 data-checked:text-white"
+            >
+              {s === "UnderReview" ? "Under Review" : s}
+            </SegmentedControlItem>
+          ))}
+        </SegmentedControl>
       </div>
 
       {loading ? (
         <div className="space-y-3">
           {Array.from({ length: 3 }).map((_, i) => (
-            <Skeleton key={i} className="h-24 rounded-xl" />
+            <Skeleton key={i} className="h-24 rounded-[1.4rem]" />
           ))}
         </div>
       ) : filtered.length === 0 ? (
-        <Card>
-          <CardContent className="py-16 text-center">
-            <div className="h-14 w-14 rounded-full bg-emerald-100 mx-auto grid place-items-center mb-4">
-              <ClipboardList className="h-7 w-7 text-emerald-700" />
-            </div>
-            <h3 className="font-serif text-xl font-semibold">No claims yet</h3>
-            <p className="text-muted-foreground mt-1">
-              When disaster strikes, file your first claim in minutes.
-            </p>
-            <Button
-              onClick={() => navigate("/dashboard/claims/new")}
-              className="mt-5 bg-emerald-700 hover:bg-emerald-800 text-white gap-1.5"
-            >
-              <Plus className="h-4 w-4" /> File your first claim
-            </Button>
-          </CardContent>
-        </Card>
+        filter === "All" && claims.length === 0 ? (
+          <EmptyState
+            icon={ClipboardList}
+            title="No claims yet"
+            description="When disaster strikes, file your first claim in minutes."
+            action={
+              <Button
+                onClick={() => navigate("/dashboard/claims/new")}
+                className={primaryButton}
+              >
+                <Plus className="h-4 w-4" aria-hidden="true" /> File your first claim
+              </Button>
+            }
+          />
+        ) : (
+          <div className="rounded-[1.4rem] bg-white px-6 py-12 text-center ring-1 ring-black/[0.05]">
+            <p className="font-serif text-base font-semibold">No {filterLabel}</p>
+            <p className="mt-1 text-sm text-black/45">Try another status filter.</p>
+          </div>
+        )
       ) : (
         <div className="space-y-3">
           {filtered.map((c) => (
             <Card
               key={c.id}
-              className="hover:shadow-md transition-shadow cursor-pointer"
+              role="button"
+              tabIndex={0}
+              aria-label={`Open ${incidentLabel(c.incidentType)} claim for ${c.farmName}`}
+              className="cursor-pointer transition-all hover:-translate-y-0.5 hover:shadow-[0_18px_36px_-28px_rgba(12,60,40,0.35)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/50"
               onClick={() => navigate(`/dashboard/claims/${c.id}`)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  navigate(`/dashboard/claims/${c.id}`);
+                }
+              }}
             >
-              <CardContent className="p-5 flex items-center gap-4">
-                <div className="h-12 w-12 rounded-xl bg-emerald-100 grid place-items-center shrink-0">
-                  <span className="text-2xl">
-                    {incidentTypes.find((t) => t.value === c.incidentType)?.emoji}
-                  </span>
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="font-semibold">{c.farmName}</span>
+              <CardContent className="flex items-center gap-4 p-5">
+                <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-emerald-50 text-emerald-700">
+                  <IncidentIcon type={c.incidentType} className="h-5 w-5" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-serif text-base font-semibold">{c.farmName}</span>
                     <IncidentBadge type={c.incidentType} />
                     <StatusBadge status={c.status} />
                   </div>
-                  <div className="text-sm text-muted-foreground mt-1 flex items-center gap-3 flex-wrap">
+                  <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-black/45">
                     <span>{c.policyNumber}</span>
                     <span className="flex items-center gap-1">
-                      <Clock className="h-3 w-3" />
+                      <Clock className="h-3 w-3" aria-hidden="true" />
                       Filed {formatRelative(c.createdAt)}
                     </span>
                     <span>Incident on {formatDate(c.incidentDate)}</span>
                   </div>
                 </div>
                 {c.approvedAmount && (
-                  <div className="text-right shrink-0">
-                    <div className="text-xs text-muted-foreground">Payout</div>
-                    <div className="font-bold text-emerald-700">
+                  <div className="shrink-0 text-right">
+                    <div className="text-xs text-black/45">Payout</div>
+                    <div className="font-semibold text-emerald-700">
                       {formatINR(c.approvedAmount)}
                     </div>
                   </div>
                 )}
+                <ChevronRight className="h-4 w-4 shrink-0 text-black/25" aria-hidden="true" />
               </CardContent>
             </Card>
           ))}
@@ -285,21 +358,26 @@ function NewClaimForm({ onSaved }: { onSaved: () => void }) {
         variant="ghost"
         size="sm"
         onClick={() => navigate("/dashboard/claims")}
-        className="mb-4"
+        className="-ml-2 mb-4 h-9 gap-1.5 rounded-full px-3 text-xs text-black/55 hover:bg-black/[0.04] hover:text-foreground"
       >
-        <ArrowLeft className="h-4 w-4 mr-1" /> Back to claims
+        <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back to claims
       </Button>
-      <PageHeader
+      <FarmerPageHeader
         title="File a new claim"
         subtitle="Tell us what happened. Our AI will verify damage using satellite + weather data."
       />
 
-        <form onSubmit={onSubmit} className="space-y-6">
+        <form onSubmit={onSubmit} className="space-y-5">
           <Card>
-            <CardContent className="p-6 space-y-4">
-              <h3 className="font-serif text-lg font-semibold">Incident details</h3>
+            <CardContent className="p-5 sm:p-6">
+              <CardHeading
+                icon={ClipboardList}
+                title="Incident details"
+                subtitle="What happened and where"
+              />
+              <div className="mt-5 space-y-4">
               {!hasCoordinates && farmId && (
-                <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-sm">
+                <div className="rounded-2xl bg-amber-50 p-4 text-sm text-amber-900 ring-1 ring-amber-200/70">
                   <span className="font-semibold">Note: </span>
                   This farm has no coordinates. Weather and satellite verification will be unavailable.
                   <Button
@@ -351,14 +429,14 @@ function NewClaimForm({ onSaved }: { onSaved: () => void }) {
                       type="button"
                       onClick={() => setIncidentType(t.value)}
                       className={cn(
-                        "p-2.5 rounded-lg border text-sm transition-all flex flex-col items-center gap-1",
+                        "flex flex-col items-center gap-1.5 rounded-2xl border p-2.5 text-sm transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/50",
                         incidentType === t.value
-                          ? "border-emerald-600 bg-emerald-50 text-emerald-700"
-                          : "border-border hover:bg-foreground/5"
+                          ? "border-emerald-600 bg-emerald-50 text-emerald-800 shadow-[0_8px_18px_-14px_rgba(12,80,56,0.6)]"
+                          : "border-black/[0.07] bg-white text-foreground/75 hover:bg-black/[0.03]"
                       )}
                     >
-                      <span className="text-lg">{t.emoji}</span>
-                      <span className="text-[11px]">{t.label}</span>
+                      <IncidentIcon type={t.value} className="h-5 w-5" />
+                      <span className="text-[11px] font-medium">{t.label}</span>
                     </button>
                   ))}
                 </div>
@@ -375,12 +453,18 @@ function NewClaimForm({ onSaved }: { onSaved: () => void }) {
                 />
               </div>
             </div>
+              </div>
           </CardContent>
         </Card>
 
         <Card>
-          <CardContent className="p-6 space-y-4">
-            <h3 className="font-serif text-lg font-semibold">Description</h3>
+          <CardContent className="p-5 sm:p-6">
+            <CardHeading
+              icon={FileText}
+              title="Description"
+              subtitle="Tell the story in your own words"
+            />
+            <div className="mt-5 space-y-4">
             <div className="space-y-2">
               <Label htmlFor="desc">What happened?</Label>
               <Textarea
@@ -391,7 +475,7 @@ function NewClaimForm({ onSaved }: { onSaved: () => void }) {
                 rows={3}
                 placeholder="Heavy monsoon rains caused waterlogging across 4 hectares..."
               />
-              <div className="text-xs text-muted-foreground text-right">
+              <div className="text-xs text-black/40 text-right">
                 {description.length}/1000
               </div>
             </div>
@@ -405,37 +489,41 @@ function NewClaimForm({ onSaved }: { onSaved: () => void }) {
                 rows={4}
                 placeholder="Approximately 35% of the standing crop submerged for 48 hours..."
               />
-              <div className="text-xs text-muted-foreground text-right">
+              <div className="text-xs text-black/40 text-right">
                 {damageDescription.length}/2000
               </div>
+            </div>
             </div>
           </CardContent>
         </Card>
 
         <Card>
-          <CardContent className="p-6 space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="font-serif text-lg font-semibold flex items-center gap-2">
-                <Camera className="h-5 w-5 text-emerald-700" />
-                Upload photos
-              </h3>
-              <span className="text-xs text-muted-foreground">{images.length}/10 photos</span>
-            </div>
+          <CardContent className="p-5 sm:p-6">
+            <CardHeading
+              icon={Camera}
+              title="Upload photos"
+              subtitle="Up to 10 photos of the damage. Our AI vision model will analyse them."
+              action={
+                <span className="text-xs text-black/45">{images.length}/10 photos</span>
+              }
+            />
+            <div className="mt-5 space-y-4">
             <div className="grid grid-cols-3 sm:grid-cols-4 gap-3">
               {images.map((img, i) => (
-                <div key={i} className="relative aspect-square rounded-lg overflow-hidden group">
+                <div key={i} className="relative aspect-square overflow-hidden rounded-2xl group">
                   <img src={img.url} alt={`Upload ${i + 1}`} className="w-full h-full object-cover" />
                   <button
                     type="button"
+                    aria-label={`Remove photo ${i + 1}`}
                     onClick={() => setImages((prev) => prev.filter((_, idx) => idx !== i))}
-                    className="absolute top-1 right-1 h-6 w-6 rounded-full bg-rose-600 text-white grid place-items-center opacity-0 group-hover:opacity-100 transition-opacity"
+                    className="absolute top-1 right-1 h-6 w-6 rounded-full bg-rose-600 text-white grid place-items-center opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity"
                   >
-                    <X className="h-3.5 w-3.5" />
+                    <X className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
                 </div>
               ))}
               {images.length < 10 && (
-                <label className="aspect-square rounded-lg border-2 border-dashed border-emerald-300 hover:border-emerald-500 hover:bg-emerald-50 grid place-items-center cursor-pointer transition-colors">
+                <label className="aspect-square cursor-pointer grid place-items-center rounded-2xl border-2 border-dashed border-emerald-200 transition-colors hover:border-emerald-400 hover:bg-emerald-50">
                   <input
                     type="file"
                     accept="image/*"
@@ -443,18 +531,16 @@ function NewClaimForm({ onSaved }: { onSaved: () => void }) {
                     className="hidden"
                     onChange={(e) => handleFiles(e.target.files)}
                   />
-                  <Upload className="h-6 w-6 text-emerald-600" />
+                  <Upload className="h-6 w-6 text-emerald-600" aria-hidden="true" />
                 </label>
               )}
             </div>
-            <p className="text-xs text-muted-foreground">
-                Upload up to 10 photos of the damage. Our AI vision model will analyse them.
-            </p>
             {images.length === 0 && (
-              <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-md px-3 py-2">
+              <p className="rounded-2xl bg-amber-50 px-4 py-3 text-xs text-amber-800 ring-1 ring-amber-200/70">
                 No photos added — you can still submit, but AI damage assessment will be unavailable until photos are uploaded.
               </p>
             )}
+            </div>
           </CardContent>
         </Card>
 
@@ -463,13 +549,14 @@ function NewClaimForm({ onSaved }: { onSaved: () => void }) {
             type="button"
             variant="outline"
             onClick={() => navigate("/dashboard/claims")}
+            className="h-11 px-5"
           >
             Cancel
           </Button>
           <Button
             type="submit"
             disabled={saving || !farmId || !policyId || !hasCoordinates}
-            className="bg-emerald-700 hover:bg-emerald-800 text-white gap-1.5"
+            className={primaryButton}
           >
             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
             {saving ? "Submitting…" : "Submit claim"}
@@ -571,48 +658,47 @@ function ClaimDetail({ id }: { id: string }) {
         variant="ghost"
         size="sm"
         onClick={() => navigate("/dashboard/claims")}
-        className="mb-4"
+        className="-ml-2 mb-4 h-9 gap-1.5 rounded-full px-3 text-xs text-black/55 hover:bg-black/[0.04] hover:text-foreground"
       >
-        <ArrowLeft className="h-4 w-4 mr-1" /> Back to claims
+        <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back to claims
       </Button>
 
-      <PageHeader
+      <FarmerPageHeader
         title={`Claim — ${incidentLabel(claim.incidentType)}`}
         subtitle={`${claim.farmName} · Filed ${formatDate(claim.createdAt)}`}
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <StatusBadge status={claim.status} />
             {canEdit && (
-              <Button variant="outline" size="sm" onClick={() => setEditing(true)} className="gap-1.5">
-                <Edit2 className="h-3.5 w-3.5" /> Edit
+              <Button variant="outline" size="sm" onClick={() => setEditing(true)} className={cn(softButton, "h-9 px-4 text-xs")}>
+                <Edit2 className="h-3.5 w-3.5" aria-hidden="true" /> Edit
               </Button>
             )}
             {canDelete && (
-              <Button variant="outline" size="sm" onClick={() => setDeleting(true)} className="gap-1.5 text-rose-600 hover:bg-rose-50 border-rose-200">
-                <Trash2 className="h-3.5 w-3.5" /> Delete
+              <Button variant="outline" size="sm" onClick={() => setDeleting(true)} className={cn(softButton, "h-9 border-rose-200 px-4 text-xs text-rose-600 hover:bg-rose-50 hover:text-rose-700")}>
+                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" /> Delete
               </Button>
             )}
           </div>
         }
       />
 
-      <div className="grid lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 space-y-6">
+      <div className="grid items-start gap-5 lg:grid-cols-3">
+        <div className="lg:col-span-2 space-y-5">
           <Card>
-            <CardContent className="p-6">
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="font-serif text-lg font-semibold">Damage photos</h3>
-                <span className="text-xs text-muted-foreground">
-                  {(claim.images ?? []).length}/10
-                </span>
-              </div>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            <CardContent className="p-5 sm:p-6">
+              <CardHeading
+                icon={Camera}
+                title="Damage photos"
+                subtitle={`${(claim.images ?? []).length}/10 uploaded`}
+              />
+              <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 gap-3">
                 {(claim.images ?? []).map((img) => (
                   <motion.div
                     key={img.id}
                     initial={{ opacity: 0, scale: 0.95 }}
                     animate={{ opacity: 1, scale: 1 }}
-                    className="relative aspect-square rounded-lg overflow-hidden bg-muted group"
+                    className="relative aspect-square overflow-hidden rounded-2xl bg-muted group"
                   >
                     <img
                       src={img.imageUrl}
@@ -623,15 +709,16 @@ function ClaimDetail({ id }: { id: string }) {
                       <button
                         onClick={() => handleDeleteImage(img.id)}
                         disabled={busy}
-                        className="absolute top-1.5 right-1.5 h-6 w-6 rounded-full bg-rose-600/90 text-white grid place-items-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-rose-700"
+                        aria-label="Remove photo"
+                        className="absolute top-1.5 right-1.5 h-6 w-6 rounded-full bg-rose-600/90 text-white grid place-items-center opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity hover:bg-rose-700"
                       >
-                        <X className="h-3.5 w-3.5" />
+                        <X className="h-3.5 w-3.5" aria-hidden="true" />
                       </button>
                     )}
                   </motion.div>
                 ))}
                 {canDelete && (claim.images ?? []).length < 10 && (
-                  <label className="aspect-square rounded-lg border-2 border-dashed border-emerald-300 hover:border-emerald-500 hover:bg-emerald-50 grid place-items-center cursor-pointer transition-colors">
+                  <label className="aspect-square cursor-pointer grid place-items-center rounded-2xl border-2 border-dashed border-emerald-200 transition-colors hover:border-emerald-400 hover:bg-emerald-50">
                     <input
                       ref={fileInputRef}
                       type="file"
@@ -653,7 +740,7 @@ function ClaimDetail({ id }: { id: string }) {
                 )}
               </div>
               {canDelete && (claim.images ?? []).length > 0 && (
-                <p className="text-xs text-muted-foreground mt-3">
+                <p className="text-xs text-black/45 mt-3">
                   Click the dashed box to add more photos. Max 10 images per claim.
                 </p>
               )}
@@ -661,34 +748,34 @@ function ClaimDetail({ id }: { id: string }) {
           </Card>
 
           <Card>
-            <CardContent className="p-6 space-y-4">
-              <h3 className="font-serif text-lg font-semibold">Description</h3>
-              <p className="text-foreground/90 leading-relaxed">
-                {claim.description ?? "No description provided."}
-              </p>
-              {claim.damageDescription && (
-                <>
-                  <h4 className="font-medium text-sm text-muted-foreground uppercase tracking-wide">
-                    Damage description
-                  </h4>
-                  <p className="text-foreground/90 leading-relaxed">
-                    {claim.damageDescription}
-                  </p>
-                </>
-              )}
+            <CardContent className="p-5 sm:p-6">
+              <CardHeading icon={FileText} title="Description" subtitle="What you reported" />
+              <div className="mt-4 space-y-4">
+                <p className="text-foreground/85 leading-relaxed">
+                  {claim.description ?? "No description provided."}
+                </p>
+                {claim.damageDescription && (
+                  <div className="rounded-2xl bg-black/[0.025] px-4 py-3">
+                    <div className={tileLabel}>Damage description</div>
+                    <p className="mt-1.5 text-foreground/85 leading-relaxed">
+                      {claim.damageDescription}
+                    </p>
+                  </div>
+                )}
+              </div>
             </CardContent>
           </Card>
 
           {/* AI Analysis — in progress */}
           {aiPending && (
-            <Card className="border-emerald-200 bg-gradient-to-br from-emerald-50/50 to-amber-50/30">
-              <CardContent className="p-6 flex items-center gap-4">
-                <div className="h-9 w-9 rounded-lg bg-emerald-600 text-white grid place-items-center shrink-0">
-                  <Brain className="h-5 w-5 animate-pulse" />
+            <Card className="border-emerald-100 bg-emerald-50/60">
+              <CardContent className="p-5 sm:p-6 flex items-center gap-4">
+                <div className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-emerald-700 text-white">
+                  <Brain className="h-[18px] w-[18px] animate-pulse" aria-hidden="true" />
                 </div>
                 <div>
-                  <div className="font-serif text-lg font-semibold">AI analysis in progress</div>
-                  <div className="text-sm text-muted-foreground">
+                  <div className="font-serif text-base font-semibold">AI analysis in progress</div>
+                  <div className="text-xs text-black/45">
                     Gemini is analysing your damage photos. This usually takes 30-60 seconds.
                   </div>
                 </div>
@@ -699,15 +786,15 @@ function ClaimDetail({ id }: { id: string }) {
 
           {/* AI Analysis — result */}
           {claim.aiAnalysisResult && (
-            <Card className="border-emerald-200 bg-gradient-to-br from-emerald-50/50 to-amber-50/30">
-              <CardContent className="p-6">
-                <div className="flex items-center gap-2 mb-3">
-                  <div className="h-9 w-9 rounded-lg bg-emerald-600 text-white grid place-items-center">
-                    <Brain className="h-5 w-5" />
+            <Card className="border-emerald-100 bg-emerald-50/40">
+              <CardContent className="p-5 sm:p-6">
+                <div className="flex items-center gap-3 mb-4">
+                  <div className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-emerald-700 text-white">
+                    <Brain className="h-[18px] w-[18px]" aria-hidden="true" />
                   </div>
                   <div>
-                    <div className="font-serif text-lg font-semibold">AI Analysis Result</div>
-                    <div className="text-xs text-muted-foreground">
+                    <div className="font-serif text-base font-semibold">AI analysis result</div>
+                    <div className="text-xs text-black/45">
                       Auto-generated · Reviewed by {claim.reviewedByName ?? "admin"}
                     </div>
                   </div>
@@ -767,49 +854,59 @@ function ClaimDetail({ id }: { id: string }) {
             <WeatherSnapshotCard json={claim.weatherSnapshot} />
           )}
           {!claim.weatherSnapshot && claim.weatherStatus === "FailedUnavailable" && (
-            <div className="rounded-lg bg-amber-50 border border-amber-200 p-3 text-sm text-amber-800/90">
+            <div className="rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-800/90 ring-1 ring-amber-200/70">
               <span className="font-medium">Weather verification unavailable</span>
               {claim.weatherErrorMessage ? ` — ${claim.weatherErrorMessage}` : ""}
             </div>
           )}
           {!claim.weatherSnapshot && claim.weatherStatus === "Pending" && (
-            <div className="rounded-lg bg-blue-50 border border-blue-200 p-3 text-sm text-blue-800/90">
+            <div className="rounded-2xl bg-emerald-50/70 px-4 py-3 text-sm text-emerald-900 ring-1 ring-emerald-100">
               Weather verification in progress…
             </div>
           )}
           {!claim.aiAnalysisResult && claim.aiAnalysisStatus === "RequiresPhotos" && (
-            <div className="rounded-lg bg-amber-50 border border-amber-200 p-3 text-sm text-amber-800/90">
+            <div className="rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-800/90 ring-1 ring-amber-200/70">
               <span className="font-medium">AI damage assessment unavailable</span>
               <span> — upload damage photos to enable AI analysis.</span>
             </div>
           )}
           {!claim.aiAnalysisResult && claim.aiAnalysisStatus === "Pending" && (
-            <div className="rounded-lg bg-blue-50 border border-blue-200 p-3 text-sm text-blue-800/90">
+            <div className="rounded-2xl bg-emerald-50/70 px-4 py-3 text-sm text-emerald-900 ring-1 ring-emerald-100">
               AI damage analysis in progress…
             </div>
           )}
         </div>
 
         {/* Sidebar */}
-        <div className="space-y-4">
+        <div className="space-y-5">
           <Card>
-            <CardContent className="p-6 space-y-3">
-              <h3 className="font-serif text-lg font-semibold">Timeline</h3>
-              <Timeline claim={claim} />
+            <CardContent className="p-5 sm:p-6">
+              <CardHeading icon={Clock} title="Timeline" subtitle="Progress of this claim" />
+              <div className="mt-4">
+                <Timeline claim={claim} />
+              </div>
             </CardContent>
           </Card>
 
           {claim.approvedAmount && (
-            <Card className="bg-emerald-50 border-emerald-200">
-              <CardContent className="p-6 text-center">
-                <div className="text-xs uppercase tracking-wide text-emerald-700">
+            <Card className="fc-dark-card relative overflow-hidden border-0 bg-[#0c5038] text-white">
+              <div
+                className="pointer-events-none absolute -right-10 -top-14 h-48 w-48 rounded-full bg-emerald-400/25 blur-3xl"
+                aria-hidden="true"
+              />
+              <div
+                className="leaf-pattern pointer-events-none absolute inset-0 opacity-25"
+                aria-hidden="true"
+              />
+              <CardContent className="relative p-6">
+                <div className="text-xs font-medium text-emerald-100/75">
                   {claim.status === "Paid" ? "Amount paid" : "Amount approved"}
                 </div>
-                <div className="font-serif text-3xl font-bold text-emerald-700 mt-1">
+                <div className="mt-2 font-serif text-3xl font-semibold">
                   {formatINR(claim.approvedAmount)}
                 </div>
                 {claim.paymentReference && (
-                  <div className="text-xs text-muted-foreground mt-2 font-mono">
+                  <div className="mt-2 font-mono text-xs text-emerald-100/70">
                     Ref: {claim.paymentReference}
                   </div>
                 )}
@@ -818,9 +915,9 @@ function ClaimDetail({ id }: { id: string }) {
           )}
 
           {claim.rejectionReason && (
-            <Card className="bg-rose-50 border-rose-200">
-              <CardContent className="p-6">
-                <div className="font-semibold text-rose-900 mb-1">Claim rejected</div>
+            <Card className="border-rose-100 bg-rose-50">
+              <CardContent className="p-5 sm:p-6">
+                <div className="mb-1 font-serif text-base font-semibold text-rose-900">Claim rejected</div>
                 <p className="text-sm text-rose-900/80">{claim.rejectionReason}</p>
               </CardContent>
             </Card>
@@ -913,13 +1010,14 @@ function ClaimEditForm({
               key={t.value}
               type="button"
               onClick={() => setIncidentType(t.value)}
-              className={`flex items-center gap-2 p-2 rounded-lg border text-sm transition-colors ${
+              className={cn(
+                "flex items-center gap-2 rounded-2xl border p-2 text-sm transition-colors",
                 incidentType === t.value
                   ? "border-emerald-600 bg-emerald-50 text-emerald-800"
-                  : "border-border hover:bg-muted"
-              }`}
+                  : "border-black/[0.07] bg-white hover:bg-black/[0.03]"
+              )}
             >
-              <span>{t.emoji}</span>
+              <IncidentIcon type={t.value} className="h-4 w-4 shrink-0" />
               <span>{t.label}</span>
             </button>
           ))}
@@ -989,49 +1087,16 @@ function getWeatherIcon(condition: string) {
   return Cloud;
 }
 
-function getWeatherGradient(condition: string): string {
-  const c = condition.toLowerCase();
-  if (c.includes("rain") || c.includes("shower") || c.includes("drizzle"))
-    return "from-blue-500/10 via-blue-400/5 to-sky-100/30";
-  if (c.includes("thunder") || c.includes("storm"))
-    return "from-indigo-500/10 via-purple-400/5 to-slate-100/30";
-  if (c.includes("snow") || c.includes("blizzard"))
-    return "from-slate-300/20 via-blue-200/10 to-white/40";
-  if (c.includes("cloud") || c.includes("overcast"))
-    return "from-gray-400/10 via-gray-300/5 to-slate-100/30";
-  if (c.includes("clear") || c.includes("sunny"))
-    return "from-amber-400/10 via-orange-300/5 to-yellow-100/30";
-  return "from-blue-400/10 via-sky-300/5 to-cyan-100/30";
-}
-
-function getWeatherAccent(condition: string): string {
-  const c = condition.toLowerCase();
-  if (c.includes("rain") || c.includes("shower") || c.includes("drizzle")) return "text-blue-600";
-  if (c.includes("thunder") || c.includes("storm")) return "text-indigo-600";
-  if (c.includes("snow") || c.includes("blizzard")) return "text-slate-500";
-  if (c.includes("cloud") || c.includes("overcast")) return "text-gray-500";
-  if (c.includes("clear") || c.includes("sunny")) return "text-amber-600";
-  return "text-blue-600";
-}
-
 export function WeatherSnapshotCard({ json }: { json: string }) {
   let data: WeatherData = {};
   try {
     data = JSON.parse(json);
   } catch {
     return (
-      <Card className="border-blue-200 bg-gradient-to-br from-blue-50/50 to-sky-50/30">
-        <CardContent className="p-6">
-          <div className="flex items-center gap-2 mb-3">
-            <div className="h-9 w-9 rounded-lg bg-blue-600 text-white grid place-items-center">
-              <CloudRain className="h-5 w-5" />
-            </div>
-            <div>
-              <div className="font-serif text-lg font-semibold">Weather snapshot</div>
-              <div className="text-xs text-muted-foreground">At time of incident</div>
-            </div>
-          </div>
-          <p className="text-sm text-foreground/80 leading-relaxed whitespace-pre-line">{json}</p>
+      <Card>
+        <CardContent className="p-5 sm:p-6">
+          <CardHeading icon={CloudRain} title="Weather snapshot" subtitle="At time of incident" />
+          <p className="mt-4 text-sm text-foreground/80 leading-relaxed whitespace-pre-line">{json}</p>
         </CardContent>
       </Card>
     );
@@ -1041,17 +1106,9 @@ export function WeatherSnapshotCard({ json }: { json: string }) {
   // snapshot is actually an error object (e.g. farm had no coordinates at claim time).
   if (data.error) {
     return (
-      <Card className="border-amber-200 bg-gradient-to-br from-amber-50/60 to-orange-50/30">
-        <CardContent className="p-6">
-          <div className="flex items-center gap-3">
-            <div className="h-11 w-11 rounded-xl bg-amber-500 text-white grid place-items-center">
-              <CloudRain className="h-6 w-6" />
-            </div>
-            <div>
-              <div className="font-serif text-lg font-semibold">Weather snapshot</div>
-              <div className="text-xs text-muted-foreground">At time of incident</div>
-            </div>
-          </div>
+      <Card className="border-amber-100 bg-amber-50/60">
+        <CardContent className="p-5 sm:p-6">
+          <CardHeading icon={CloudRain} title="Weather snapshot" subtitle="At time of incident" />
           <p className="mt-3 text-sm text-amber-800/90 leading-relaxed">
             {data.message || "Weather data is unavailable for this claim."}
           </p>
@@ -1061,67 +1118,74 @@ export function WeatherSnapshotCard({ json }: { json: string }) {
   }
 
   const condition = data.weatherCondition ?? "Unknown";
-  const weatherIcon = createElement(getWeatherIcon(condition), { className: "h-6 w-6" });
-  const gradient = getWeatherGradient(condition);
-  const accent = getWeatherAccent(condition);
+  const weatherIcon = createElement(getWeatherIcon(condition), {
+    className: "h-[18px] w-[18px]",
+    "aria-hidden": true,
+  });
 
   return (
-    <Card className={`border-blue-200/60 bg-gradient-to-br ${gradient} overflow-hidden`}>
-      <CardContent className="p-6">
-        <div className="flex items-start justify-between mb-5">
+    <Card className="fc-dark-card relative overflow-hidden border-0 bg-[#0c5038] text-white shadow-[0_20px_40px_-24px_rgba(12,80,56,0.85)]">
+      <div
+        className="pointer-events-none absolute -right-10 -top-14 h-48 w-48 rounded-full bg-emerald-400/25 blur-3xl"
+        aria-hidden="true"
+      />
+      <div
+        className="leaf-pattern pointer-events-none absolute inset-0 opacity-25"
+        aria-hidden="true"
+      />
+      <CardContent className="relative p-5 sm:p-6">
+        <div className="mb-5 flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className={`h-11 w-11 rounded-xl bg-white/80 backdrop-blur grid place-items-center shadow-sm ${accent}`}>
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-white/10 text-white ring-1 ring-white/15">
               {weatherIcon}
-            </div>
+            </span>
             <div>
-              <div className="font-serif text-lg font-semibold">Weather snapshot</div>
-              <div className="text-xs text-muted-foreground">At time of incident</div>
+              <div className="font-serif text-base font-semibold">Weather snapshot</div>
+              <div className="mt-0.5 text-xs text-emerald-100/70">At time of incident</div>
             </div>
           </div>
           <div className="text-right">
-            <div className="font-serif text-2xl font-bold tabular-nums">
+            <div className="font-serif text-2xl font-semibold tabular-nums">
               {data.temperatureCelsius != null ? `${data.temperatureCelsius.toFixed(1)}°` : "—"}
             </div>
-            <div className={`text-xs font-medium capitalize ${accent}`}>
-              {condition}
-            </div>
+            <div className="text-xs font-medium capitalize text-emerald-200">{condition}</div>
           </div>
         </div>
 
-        <div className="grid grid-cols-3 gap-3">
-          <div className="rounded-xl bg-white/60 backdrop-blur p-3 border border-white/80">
-            <div className="flex items-center gap-1.5 mb-1.5">
-              <Thermometer className="h-3.5 w-3.5 text-orange-500" />
-              <span className="text-[10px] uppercase tracking-wide text-muted-foreground">Temp</span>
+        <div className="grid grid-cols-3 gap-2.5">
+          <div className="rounded-2xl bg-white/10 px-3 py-2.5 ring-1 ring-white/10">
+            <div className="flex items-center gap-1.5 text-emerald-100/70">
+              <Thermometer className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="text-[10px] font-medium uppercase tracking-[0.12em]">Temp</span>
             </div>
-            <div className="font-semibold text-sm tabular-nums">
+            <div className="mt-1.5 text-sm font-semibold tabular-nums">
               {data.temperatureCelsius != null ? `${data.temperatureCelsius.toFixed(1)}°C` : "—"}
             </div>
           </div>
-          <div className="rounded-xl bg-white/60 backdrop-blur p-3 border border-white/80">
-            <div className="flex items-center gap-1.5 mb-1.5">
-              <Droplets className="h-3.5 w-3.5 text-blue-500" />
-              <span className="text-[10px] uppercase tracking-wide text-muted-foreground">Rain</span>
+          <div className="rounded-2xl bg-white/10 px-3 py-2.5 ring-1 ring-white/10">
+            <div className="flex items-center gap-1.5 text-emerald-100/70">
+              <Droplets className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="text-[10px] font-medium uppercase tracking-[0.12em]">Rain</span>
             </div>
-            <div className="font-semibold text-sm tabular-nums">
+            <div className="mt-1.5 text-sm font-semibold tabular-nums">
               {data.rainfallMm != null ? `${data.rainfallMm.toFixed(1)} mm` : "—"}
             </div>
           </div>
-          <div className="rounded-xl bg-white/60 backdrop-blur p-3 border border-white/80">
-            <div className="flex items-center gap-1.5 mb-1.5">
-              <Wind className="h-3.5 w-3.5 text-teal-500" />
-              <span className="text-[10px] uppercase tracking-wide text-muted-foreground">Wind</span>
+          <div className="rounded-2xl bg-white/10 px-3 py-2.5 ring-1 ring-white/10">
+            <div className="flex items-center gap-1.5 text-emerald-100/70">
+              <Wind className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="text-[10px] font-medium uppercase tracking-[0.12em]">Wind</span>
             </div>
-            <div className="font-semibold text-sm tabular-nums">
+            <div className="mt-1.5 text-sm font-semibold tabular-nums">
               {data.windSpeedKmh != null ? `${data.windSpeedKmh.toFixed(1)} km/h` : "—"}
             </div>
           </div>
         </div>
 
         {data.date && (
-          <div className="mt-4 pt-3 border-t border-white/60 flex items-center justify-between text-xs text-muted-foreground">
+          <div className="mt-4 flex items-center justify-between gap-3 border-t border-white/10 pt-3 text-xs text-emerald-100/70">
             <span>{new Date(data.date).toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "short", year: "numeric" })}</span>
-            {data.source && <span className="font-mono opacity-60">{data.source}</span>}
+            {data.source && <span className="font-mono opacity-70">{data.source}</span>}
           </div>
         )}
       </CardContent>
@@ -1139,12 +1203,12 @@ function AIStat({
   value: string;
 }) {
   return (
-    <div className="rounded-lg bg-card p-3 border border-emerald-100">
-      <Icon className="h-4 w-4 text-emerald-700 mb-1.5" />
-      <div className="text-[10px] uppercase tracking-wide text-muted-foreground">
+    <div className="rounded-2xl bg-white p-3 ring-1 ring-emerald-100">
+      <Icon className="h-4 w-4 text-emerald-700 mb-1.5" aria-hidden="true" />
+      <div className={tileLabel}>
         {label}
       </div>
-      <div className="font-semibold text-sm">{value}</div>
+      <div className="mt-0.5 font-semibold text-sm">{value}</div>
     </div>
   );
 }

@@ -9,7 +9,6 @@ import type {
   PolicyResponseDto,
   PremiumScheduleDto,
 } from "@/lib/types";
-import { PageHeader } from "@/components/layout/DashboardShell";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import {
@@ -50,13 +49,31 @@ import {
   Calendar,
   IndianRupee,
   Shield,
+  ShieldCheck,
   Loader2,
   CreditCard,
   CheckCircle2,
   Edit2,
   Trash2,
+  ArrowLeft,
+  ArrowRight,
+  CalendarClock,
+  Wallet,
+  ClipboardList,
+  Sparkles,
 } from "lucide-react";
-import { formatDate, formatINR } from "@/lib/utils";
+import { formatDate, formatINR, cn } from "@/lib/utils";
+import { money } from "@/components/farmer/overview-extras";
+import {
+  CardHeading,
+  EmptyState,
+  FarmerPageHeader,
+  StatCard,
+  primaryButton,
+  softButton,
+  tileLabel,
+  tileSurface,
+} from "@/components/farmer/farmer-ui";
 import { toast } from "sonner";
 
 export function PoliciesPage() {
@@ -80,16 +97,21 @@ export function PoliciesPage() {
     return <PolicyDetail id={detailId} />;
   }
 
+  const activePolicies = policies.filter((p) => p.status === "Active");
+  const totalSumInsured = activePolicies.reduce((sum, p) => sum + (p.sumInsured ?? 0), 0);
+  const totalPremium = activePolicies.reduce((sum, p) => sum + (p.premium ?? 0), 0);
+  const totalClaims = policies.reduce((sum, p) => sum + (p.claimsCount ?? 0), 0);
+
   return (
     <div>
-      <PageHeader
-        title="My Policies"
+      <FarmerPageHeader
+        title="My policies"
         subtitle="All crop insurance policies you've purchased."
         actions={
           <Dialog open={createOpen} onOpenChange={setCreateOpen}>
             <DialogTrigger asChild>
-              <Button className="bg-emerald-700 hover:bg-emerald-800 text-white gap-1.5">
-                <Plus className="h-4 w-4" /> Buy policy
+              <Button className={primaryButton}>
+                <Plus className="h-4 w-4" aria-hidden="true" /> Buy policy
               </Button>
             </DialogTrigger>
             <DialogContent className="max-w-lg">
@@ -108,80 +130,130 @@ export function PoliciesPage() {
       />
 
       {loading ? (
-        <div className="grid sm:grid-cols-2 gap-4">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <Skeleton key={i} className="h-44 rounded-xl" />
-          ))}
-        </div>
+        <>
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <Skeleton key={i} className="h-[8.5rem] rounded-[1.4rem]" />
+            ))}
+          </div>
+          <div className="mt-5 grid gap-4 sm:grid-cols-2">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <Skeleton key={i} className="h-56 rounded-[1.4rem]" />
+            ))}
+          </div>
+        </>
       ) : policies.length === 0 ? (
-        <Card>
-          <CardContent className="py-16 text-center">
-            <div className="h-14 w-14 rounded-full bg-emerald-100 mx-auto grid place-items-center mb-4">
-              <FileText className="h-7 w-7 text-emerald-700" />
-            </div>
-            <h3 className="font-serif text-xl font-semibold">No policies yet</h3>
-            <p className="text-muted-foreground mt-1">
-              Buy your first crop insurance policy to get started.
-            </p>
-            <Button
-              onClick={() => navigate("/dashboard/plans")}
-              className="mt-5 bg-emerald-700 hover:bg-emerald-800 text-white gap-1.5"
-            >
-              <Plus className="h-4 w-4" /> Browse plans
+        <EmptyState
+          icon={FileText}
+          title="No policies yet"
+          description="Buy your first crop insurance policy to get started."
+          action={
+            <Button onClick={() => navigate("/dashboard/plans")} className={primaryButton}>
+              <Plus className="h-4 w-4" aria-hidden="true" /> Browse plans
             </Button>
-          </CardContent>
-        </Card>
+          }
+        />
       ) : (
-        <div className="grid sm:grid-cols-2 gap-4">
-          {policies.map((p) => (
-            <Card
-              key={p.id}
-              className="hover:shadow-lg transition-shadow cursor-pointer"
-              onClick={() => navigate(`/dashboard/policies/${p.id}`)}
-            >
-              <CardContent className="p-5">
-                <div className="flex items-start justify-between mb-3">
-                  <div className="flex items-center gap-3">
-                    <div className="h-10 w-10 rounded-lg bg-emerald-100 grid place-items-center">
-                      <Sprout className="h-5 w-5 text-emerald-700" />
+        <>
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <StatCard
+              dark
+              label="Active policies"
+              value={activePolicies.length}
+              note={`${policies.length} polic${policies.length === 1 ? "y" : "ies"} on record`}
+              icon={Shield}
+            />
+            <StatCard
+              label="Sum insured"
+              value={money(totalSumInsured)}
+              note={activePolicies.length ? "Across active cover" : "No active cover"}
+              icon={ShieldCheck}
+            />
+            <StatCard
+              label="Premium"
+              value={formatINR(totalPremium)}
+              note="For active policies"
+              icon={IndianRupee}
+            />
+            <StatCard
+              label="Claims filed"
+              value={totalClaims}
+              note="Under these policies"
+              icon={ClipboardList}
+            />
+          </div>
+
+          <div className="mt-5 grid gap-4 sm:grid-cols-2">
+            {policies.map((p) => (
+              <Card
+                key={p.id}
+                role="button"
+                tabIndex={0}
+                aria-label={`Open policy ${p.policyNumber ?? p.cropType ?? ""}`}
+                className="cursor-pointer transition-all hover:-translate-y-0.5 hover:shadow-[0_18px_36px_-28px_rgba(12,60,40,0.35)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/50"
+                onClick={() => navigate(`/dashboard/policies/${p.id}`)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    navigate(`/dashboard/policies/${p.id}`);
+                  }
+                }}
+              >
+                <CardContent className="p-5">
+                  <div className="mb-4 flex items-start justify-between gap-3">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-emerald-50 text-emerald-700">
+                        <Sprout className="h-[18px] w-[18px]" aria-hidden="true" />
+                      </span>
+                      <div className="min-w-0">
+                        <div className="truncate font-serif text-base font-semibold">
+                          {p.cropType ?? "Crop policy"}
+                        </div>
+                        <div className="truncate text-xs text-black/45">{p.provider ?? "Insurer"}</div>
+                      </div>
                     </div>
-                    <div>
-                      <div className="font-semibold">{p.cropType}</div>
-                      <div className="text-xs text-muted-foreground">{p.provider}</div>
+                    <StatusBadge status={p.status} />
+                  </div>
+                  <div className="space-y-2 text-sm">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-black/45">Policy #</span>
+                      <span className="font-mono text-xs">{p.policyNumber ?? "—"}</span>
+                    </div>
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-black/45">Farm</span>
+                      <span className="truncate text-right font-medium">{p.farmName ?? "—"}</span>
+                    </div>
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-black/45">Sum insured</span>
+                      <span className="font-semibold text-emerald-700">{formatINR(p.sumInsured)}</span>
+                    </div>
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-black/45">Premium</span>
+                      <span className="font-semibold">{formatINR(p.premium)}</span>
+                    </div>
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-black/45">Validity</span>
+                      <span className="inline-flex items-center gap-1.5 text-xs text-foreground/75">
+                        {formatDate(p.startDate)}
+                        <ArrowRight className="h-3 w-3 text-black/30" aria-hidden="true" />
+                        {formatDate(p.endDate)}
+                      </span>
                     </div>
                   </div>
-                  <StatusBadge status={p.status} />
-                </div>
-                <div className="space-y-1.5 text-sm">
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Policy #</span>
-                    <span className="font-mono text-xs">{p.policyNumber}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Farm</span>
-                    <span className="font-medium">{p.farmName}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Sum insured</span>
-                    <span className="font-semibold text-emerald-700">
-                      {formatINR(p.sumInsured)}
+                  <div className="mt-4 flex items-center justify-between border-t border-black/[0.05] pt-3">
+                    <span className="text-xs text-black/45">
+                      {p.claimsCount} claim{p.claimsCount === 1 ? "" : "s"} filed
+                    </span>
+                    <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-800">
+                      View policy
+                      <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                     </span>
                   </div>
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Premium</span>
-                    <span className="font-semibold">{formatINR(p.premium)}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Validity</span>
-                    <span className="text-xs">
-                      {formatDate(p.startDate)} → {formatDate(p.endDate)}
-                    </span>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        </>
       )}
     </div>
   );
@@ -322,40 +394,42 @@ function PolicyDetail({ id }: { id: string }) {
         variant="ghost"
         size="sm"
         onClick={() => navigate("/dashboard/policies")}
-        className="mb-4"
+        className="-ml-2 mb-4 h-9 gap-1.5 rounded-full px-3 text-xs text-black/55 hover:bg-black/[0.04] hover:text-foreground"
       >
-        ← Back to policies
+        <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back to policies
       </Button>
-      <PageHeader
+      <FarmerPageHeader
         title={`Policy ${policy.policyNumber}`}
         subtitle={`${policy.cropType} insurance · ${policy.provider}`}
         actions={
           (canEdit || canDelete) ? (
             <div className="flex gap-2">
               {canEdit && (
-                <Button variant="outline" size="sm" onClick={() => setEditing(true)} className="gap-1.5">
-                  <Edit2 className="h-3.5 w-3.5" /> Edit
+                <Button variant="outline" size="sm" onClick={() => setEditing(true)} className={cn(softButton, "h-9 px-4 text-xs")}>
+                  <Edit2 className="h-3.5 w-3.5" aria-hidden="true" /> Edit
                 </Button>
               )}
               {canDelete && (
-                <Button variant="outline" size="sm" onClick={() => setDeleting(true)} className="gap-1.5 text-rose-600 hover:bg-rose-50 border-rose-200">
-                  <Trash2 className="h-3.5 w-3.5" /> Delete
+                <Button variant="outline" size="sm" onClick={() => setDeleting(true)} className={cn(softButton, "h-9 border-rose-200 px-4 text-xs text-rose-600 hover:bg-rose-50 hover:text-rose-700")}>
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" /> Delete
                 </Button>
               )}
             </div>
           ) : undefined
         }
       />
-      <div className="grid lg:grid-cols-3 gap-6">
-        <Card className="lg:col-span-2">
-          <CardContent className="p-6">
-            <div className="flex items-center justify-between mb-6">
+      <div className="grid items-start gap-5 lg:grid-cols-3">
+        <Card className="min-w-0 lg:col-span-2">
+          <CardContent className="p-5 sm:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <CardHeading
+                icon={FileText}
+                title="Policy summary"
+                subtitle={`Issued ${formatDate(policy.createdAt)}`}
+              />
               <StatusBadge status={policy.status} />
-              <div className="text-sm text-muted-foreground">
-                Issued {formatDate(policy.createdAt)}
-              </div>
             </div>
-            <div className="grid sm:grid-cols-2 gap-4">
+            <div className="mt-5 grid gap-3 sm:grid-cols-2">
               <DetailItem label="Farm" value={policy.farmName ?? "—"} />
               <DetailItem label="Crop type" value={policy.cropType ?? "—"} />
               <DetailItem
@@ -375,7 +449,7 @@ function PolicyDetail({ id }: { id: string }) {
                 <DetailItem label="Approved at" value={formatDate(policy.approvedAt)} />
               )}
               {policy.rejectionReason && (
-                <div className="sm:col-span-2 p-3 rounded-lg bg-rose-50 text-rose-900 text-sm border border-rose-200">
+                <div className="rounded-2xl bg-rose-50 p-4 text-sm text-rose-900 ring-1 ring-rose-100 sm:col-span-2">
                   <span className="font-semibold">Rejection reason: </span>
                   {policy.rejectionReason}
                 </div>
@@ -402,9 +476,9 @@ function PolicyDetail({ id }: { id: string }) {
           </CardContent>
         </Card>
         <Card>
-          <CardContent className="p-6">
-            <h3 className="font-serif text-lg font-semibold mb-4">Quick actions</h3>
-            <div className="space-y-2">
+          <CardContent className="p-5 sm:p-6">
+            <CardHeading icon={Sparkles} title="Quick actions" subtitle="Manage this policy" />
+            <div className="mt-4 space-y-2">
               {policy.status === "Pending" && !isInstallment && (
                 <Button
                   className="w-full justify-start gap-2 bg-emerald-700 hover:bg-emerald-800 text-white"
@@ -461,19 +535,22 @@ function PolicyDetail({ id }: { id: string }) {
           </CardContent>
         </Card>
         <Card>
-          <CardContent className="p-6">
-            <h3 className="font-serif text-lg font-semibold mb-4">Payments</h3>
+          <CardContent className="p-5 sm:p-6">
+            <CardHeading icon={Wallet} title="Payments" subtitle="Premium receipts" />
+            <div className="mt-4">
             {paymentsLoading ? (
-              <Skeleton className="h-24" />
+              <Skeleton className="h-20 rounded-2xl" />
             ) : payments.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No payments recorded.</p>
+              <p className="rounded-2xl bg-black/[0.025] px-4 py-5 text-xs text-black/45">
+                No payments recorded.
+              </p>
             ) : (
-              <div className="space-y-3">
+              <div className="space-y-2">
                 {payments.map((pmt: any) => (
-                  <div key={pmt.id} className="flex items-center justify-between text-sm border-b pb-2 last:border-0">
+                  <div key={pmt.id} className="flex items-center justify-between gap-3 rounded-2xl bg-black/[0.025] px-4 py-3 text-sm">
                     <div>
-                      <div className="font-medium">{formatINR(pmt.amountInRupees)}</div>
-                      <div className="text-xs text-muted-foreground">{formatDate(pmt.capturedAt ?? pmt.createdAt)}</div>
+                      <div className="font-semibold">{formatINR(pmt.amountInRupees)}</div>
+                      <div className="text-xs text-black/45">{formatDate(pmt.capturedAt ?? pmt.createdAt)}</div>
                     </div>
                     <Badge
                       className={
@@ -492,20 +569,25 @@ function PolicyDetail({ id }: { id: string }) {
                 ))}
               </div>
             )}
+            </div>
           </CardContent>
         </Card>
         {policy.premiumSchedules && policy.premiumSchedules.length > 0 && (
-          <Card>
-            <CardContent className="p-6">
-              <h3 className="font-serif text-lg font-semibold mb-4">Installment Schedule</h3>
-              <div className="space-y-3">
+          <Card className="min-w-0 lg:col-span-2">
+            <CardContent className="p-5 sm:p-6">
+              <CardHeading
+                icon={CalendarClock}
+                title="Installment schedule"
+                subtitle="Premium due in parts"
+              />
+              <div className="mt-4 space-y-2">
                 {policy.premiumSchedules.map((schedule) => (
-                  <div key={schedule.id} className="flex items-center justify-between text-sm border-b pb-2 last:border-0">
+                  <div key={schedule.id} className="flex items-center justify-between gap-3 rounded-2xl bg-black/[0.025] px-4 py-3 text-sm">
                     <div>
-                      <div className="font-medium">
+                      <div className="font-semibold">
                         Installment {schedule.installmentNumber}
                       </div>
-                      <div className="text-xs text-muted-foreground">
+                      <div className="text-xs text-black/45">
                         Due {formatDate(schedule.dueDate)}
                       </div>
                     </div>
@@ -646,14 +728,13 @@ function DetailItem({
   accent?: "emerald";
 }) {
   return (
-    <div>
-      <div className="text-xs text-muted-foreground uppercase tracking-wide">
-        {label}
-      </div>
+    <div className={tileSurface}>
+      <div className={tileLabel}>{label}</div>
       <div
-        className={`font-semibold mt-1 ${
+        className={cn(
+          "mt-1 text-sm font-semibold",
           accent === "emerald" ? "text-emerald-700" : "text-foreground"
-        }`}
+        )}
       >
         {value}
       </div>
@@ -808,7 +889,7 @@ function BuyPolicyForm({ onSaved }: { onSaved: () => void }) {
       </div>
 
       {selectedPlan && selectedFarm && (
-        <div className="rounded-lg bg-emerald-50 border border-emerald-200 p-4 space-y-2 text-sm">
+        <div className="rounded-2xl bg-emerald-50/70 p-4 space-y-2 text-sm ring-1 ring-emerald-100">
           <div className="font-semibold text-emerald-900 flex items-center gap-1.5">
             <CreditCard className="h-3.5 w-3.5" /> Payment summary
           </div>
@@ -829,7 +910,7 @@ function BuyPolicyForm({ onSaved }: { onSaved: () => void }) {
             <span>{selectedPlan.policyDurationMonths} months</span>
           </div>
           {payStep !== "idle" && (
-            <div className="mt-2 pt-2 border-t border-emerald-200 flex items-center gap-2 text-xs text-emerald-900">
+            <div className="mt-2 pt-2 border-t border-emerald-100 flex items-center gap-2 text-xs text-emerald-900">
               {payStep === "done" ? (
                 <CheckCircle2 className="h-3.5 w-3.5 text-emerald-700" />
               ) : (
@@ -851,7 +932,7 @@ function BuyPolicyForm({ onSaved }: { onSaved: () => void }) {
             <Button
               type="submit"
               disabled={saving || paying || !farmId || !planId}
-              className="bg-emerald-700 hover:bg-emerald-800 text-white"
+              className={primaryButton}
             >
               {saving || paying ? (
                 <Loader2 className="h-4 w-4 animate-spin" />

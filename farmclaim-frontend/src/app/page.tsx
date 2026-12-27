@@ -1,6 +1,7 @@
 "use client";
 
 import { Component, type ReactNode, useEffect } from "react";
+import "@/lib/ui-agent";
 import dynamic from "next/dynamic";
 import { useApp } from "@/lib/store";
 import { Button } from "@/components/ui/button";

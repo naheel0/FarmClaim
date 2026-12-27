@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import * as signalR from "@microsoft/signalr";
-import { API_BASE } from "./api";
+import { API_BASE, clearAuth, isTokenExpired, refreshSession } from "./api";
 import { useApp } from "./store";
 
 export interface AppNotification {
@@ -25,10 +25,15 @@ export function useNotifications() {
   const user = useApp((s) => s.user);
 
   useEffect(() => {
-    if (!user) return;
+    // No live session → no hub. Without this the negotiate call goes out with a
+    // missing/dead auth cookie and the server answers 401 (noisy console, wasted
+    // retries). REST 401s clear the session, which re-runs this effect.
+    if (!user || isTokenExpired()) return;
 
     // FM5: track connection errors for logging
     let connectFailed = false;
+    let disposed = false;
+    let retriedAfterRefresh = false;
 
     const connection = new signalR.HubConnectionBuilder()
       .withUrl(`${API_BASE}/hubs/notifications`, {
@@ -53,7 +58,9 @@ export function useNotifications() {
           return null;
         },
       })
-      .configureLogging(signalR.LogLevel.Warning)
+      // SignalR logs negotiate/transport failures at Error level; they're handled in
+      // start()'s catch below (refresh-or-sign-out), so keep that noise off the console.
+      .configureLogging(signalR.LogLevel.Critical)
       .build();
 
     connection.on("ClaimUpdated", (notification: AppNotification) => {
@@ -66,18 +73,40 @@ export function useNotifications() {
       connectFailed = false;
     });
 
-    connection
-      .start()
-      .then(() => {
-        setConnected(true);
-        connectionRef.current = connection;
-      })
-      .catch(() => {
-        connectFailed = true;
-        // Backend unreachable — silently ignore. Connection will retry via automaticReconnect.
-      });
+    const isUnauthorized = (err: unknown) => /\b401\b|unauthori[sz]ed/i.test(String(err));
+
+    const start = () => {
+      connection
+        .start()
+        .then(() => {
+          if (disposed) {
+            connection.stop().catch(() => {});
+            return;
+          }
+          setConnected(true);
+          connectionRef.current = connection;
+        })
+        .catch(async (err) => {
+          if (disposed) return;
+          connectFailed = true;
+          // The cookie can be dead while localStorage still has an unexpired expiry
+          // (revoked/rotated cookie, server-side expiry, different API host). Run the
+          // same refresh the REST client uses, retry once, then sign out for real.
+          if (!retriedAfterRefresh && isUnauthorized(err)) {
+            retriedAfterRefresh = true;
+            if (await refreshSession()) {
+              if (!disposed) start();
+              return;
+            }
+            if (!disposed) clearAuth(); // drops user → effect cleanup stops the hub → /login
+          }
+          // Otherwise the backend is unreachable; leave it alone.
+        });
+    };
+    start();
 
     return () => {
+      disposed = true;
       connectionRef.current = null;
       connection.stop().catch(() => {});
       setConnected(false);

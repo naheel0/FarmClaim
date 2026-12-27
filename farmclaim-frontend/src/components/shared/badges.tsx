@@ -1,4 +1,5 @@
 import { cn } from "@/lib/utils";
+import { IncidentIcon } from "@/components/shared/incident-icon";
 import {
   type ClaimStatus,
   type IncidentType,
@@ -60,18 +61,6 @@ const incidentStyles: Record<IncidentType, string> = {
   Other: "bg-stone-50 text-stone-700 border-stone-200",
 };
 
-const incidentIcons: Record<IncidentType, string> = {
-  Flood: "🌊",
-  Drought: "🏜️",
-  HeavyRain: "🌧️",
-  Hail: "❄️",
-  Frost: "🥶",
-  PestInfestation: "🐛",
-  Fire: "🔥",
-  Windstorm: "💨",
-  Other: "⚠️",
-};
-
 export function incidentLabel(type: IncidentType | string): string {
   return type.replace(/([A-Z])/g, " $1").trim();
 }
@@ -80,11 +69,11 @@ export function IncidentBadge({ type }: { type: IncidentType }) {
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-xs font-medium",
+        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium",
         incidentStyles[type]
       )}
     >
-      <span>{incidentIcons[type]}</span>
+      <IncidentIcon type={type} className="h-3.5 w-3.5" />
       {incidentLabel(type)}
     </span>
   );

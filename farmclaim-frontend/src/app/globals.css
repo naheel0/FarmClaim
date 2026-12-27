@@ -1,3 +1,4 @@
+@import "@ui-sdk/core/layer.css";
 @import "tailwindcss";
 @import "tw-animate-css";
 
@@ -488,5 +489,115 @@
   }
   .leaf-float-delay-2 {
     animation: leaf-float 12s ease-in-out infinite 5s;
+  }
+}
+
+/* ============================================================
+   Farmer console theme — pinned to the green/white dashboard
+   references. Scoped to .fc-console so landing/admin are untouched.
+   ============================================================ */
+.fc-console {
+  --font-fraunces: var(--font-geist-sans);
+  --background: oklch(0.962 0.004 150);
+  --foreground: oklch(0.23 0.02 155);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.23 0.02 155);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.23 0.02 155);
+  --primary: oklch(0.46 0.11 156);
+  --primary-foreground: oklch(0.99 0.004 150);
+  --secondary: oklch(0.955 0.012 155);
+  --secondary-foreground: oklch(0.30 0.04 155);
+  --muted: oklch(0.962 0.006 150);
+  --muted-foreground: oklch(0.50 0.018 155);
+  --accent: oklch(0.95 0.022 155);
+  --accent-foreground: oklch(0.28 0.04 155);
+  --destructive: oklch(0.58 0.2 25);
+  --border: oklch(0.925 0.005 150);
+  --input: oklch(0.93 0.006 150);
+  --ring: oklch(0.55 0.13 156);
+  --radius: 1rem;
+  color-scheme: light;
+  background-color: oklch(0.955 0.004 150);
+  background-image: none;
+  color: var(--foreground);
+  font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+}
+
+.fc-console [data-slot="card"] {
+  border-radius: 1.4rem;
+  border-color: oklch(0.93 0.005 150);
+  background-color: #fff;
+  box-shadow:
+    0 1px 2px oklch(0.3 0.03 155 / 0.03),
+    0 16px 36px -28px oklch(0.3 0.05 155 / 0.25);
+  padding-block: 0;
+  gap: 1rem;
+}
+.fc-console [data-slot="card"].fc-dark-card {
+  background-color: #0c5038;
+  color: #fff;
+  border-color: transparent;
+}
+.fc-console [data-slot="card-header"] {
+  padding-top: 1.25rem;
+}
+.fc-console [data-slot="card-content"] {
+  padding-block: 1.25rem;
+}
+.fc-console [data-slot="button"] {
+  border-radius: 9999px;
+}
+.fc-console [data-slot="input"]:not(.fc-ui-input),
+.fc-console [data-slot="select-trigger"] {
+  border-radius: 9999px;
+  border-color: oklch(0.93 0.005 150);
+  background-color: #fff;
+}
+.fc-console [data-slot="textarea"] {
+  border-radius: 1.1rem;
+  border-color: oklch(0.93 0.005 150);
+  background-color: #fff;
+}
+.fc-console [data-slot="dialog-content"],
+.fc-console [data-slot="alert-dialog-content"] {
+  border-radius: 1.6rem;
+}
+.fc-console button:not([data-slot="button"]):focus-visible,
+.fc-console a:focus-visible {
+  outline: 2px solid oklch(0.55 0.13 156);
+  outline-offset: 2px;
+}
+
+/* ui-sdk SegmentedControl indicator */
+.fc-console [data-slot="segmented-control"] {
+  position: relative;
+  isolation: isolate;
+}
+.fc-seg-indicator {
+  position: absolute;
+  z-index: 0;
+  top: var(--segmented-control-indicator-top);
+  left: var(--segmented-control-indicator-left);
+  width: var(--segmented-control-indicator-width);
+  height: var(--segmented-control-indicator-height);
+  border-radius: 9999px;
+  background: oklch(0.46 0.11 156);
+  box-shadow: 0 1px 2px oklch(0.3 0.05 155 / 0.2);
+  transition:
+    top 0.2s,
+    left 0.2s,
+    width 0.2s,
+    height 0.2s;
+}
+.fc-seg-indicator:not([data-visible]) {
+  opacity: 0;
+}
+.fc-seg-indicator[data-activation-direction="none"] {
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fc-seg-indicator {
+    transition: none;
   }
 }

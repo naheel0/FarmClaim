@@ -2,11 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useApp } from "@/lib/store";
-import { farmsApi, policiesApi, claimsApi, adminApi } from "@/lib/api";
-import { Input } from "@/components/ui/input";
+import { farmsApi, policiesApi, claimsApi } from "@/lib/api";
+import { Input } from "@ui-sdk/react/input";
 import { Search, Sprout, FileText, MessageSquare, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import type { FarmListDto, PolicyListDto, ClaimListDto } from "@/lib/types";
 
 interface ResultItem {
   kind: "farm" | "policy" | "claim";
@@ -22,6 +21,7 @@ export function GlobalSearch() {
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [results, setResults] = useState<ResultItem[]>([]);
+  const [activeIndex, setActiveIndex] = useState(-1);
   const boxRef = useRef<HTMLDivElement>(null);
   const isAdmin = user?.role === "Admin";
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -38,6 +38,7 @@ export function GlobalSearch() {
     const t = setTimeout(() => {
       setOpen(false);
       setQuery("");
+      setActiveIndex(-1);
     }, 0);
     return () => clearTimeout(t);
   }, [route.path]);
@@ -45,12 +46,13 @@ export function GlobalSearch() {
   useEffect(() => {
     if (timer.current) clearTimeout(timer.current);
     const q = query.trim().toLowerCase();
-    if (!q || q.length < 2) return;
+    if (q.length < 2) return;
     timer.current = setTimeout(async () => {
       setLoading(true);
       try {
         const found = await search(q, isAdmin);
         setResults(found);
+        setActiveIndex(-1);
         setOpen(true);
       } catch {
         setResults([]);
@@ -63,8 +65,7 @@ export function GlobalSearch() {
     };
   }, [query, isAdmin]);
 
-  const onChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const value = e.target.value;
+  const onValueChange = (value: string) => {
     setQuery(value);
     if (value.trim().length < 2) {
       setResults([]);
@@ -75,58 +76,94 @@ export function GlobalSearch() {
   const go = (item: ResultItem) => {
     setOpen(false);
     setQuery("");
+    setActiveIndex(-1);
     navigate(item.path);
+  };
+
+  const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Escape") {
+      setOpen(false);
+      return;
+    }
+    if (!open || results.length === 0) return;
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setActiveIndex((i) => (i + 1) % results.length);
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setActiveIndex((i) => (i <= 0 ? results.length - 1 : i - 1));
+    } else if (e.key === "Enter" && activeIndex >= 0) {
+      e.preventDefault();
+      go(results[activeIndex]);
+    }
   };
 
   return (
     <div ref={boxRef} className="relative w-full">
-      <div className="relative">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+      <div className="relative flex items-center">
+        <Search
+          className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-black/40"
+          aria-hidden="true"
+        />
         <Input
           value={query}
-          onChange={onChange}
+          onValueChange={onValueChange}
           onFocus={() => query.trim().length >= 2 && setOpen(true)}
+          onKeyDown={onKeyDown}
+          aria-label="Search farms, policies and claims"
           placeholder="Search farms, policies, claims…"
-          className="pl-9 h-10 bg-background/60 pr-9"
+          className="fc-ui-input h-11 w-full rounded-full border border-transparent bg-black/[0.035] pl-11 pr-10 text-sm text-foreground outline-none transition-colors placeholder:text-black/40 focus:border-emerald-600/25 focus:bg-white focus:ring-4 focus:ring-emerald-600/10"
         />
         {loading && (
-          <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground animate-spin" />
+          <Loader2
+            className="absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-emerald-700"
+            aria-hidden="true"
+          />
         )}
       </div>
 
       {open && (
-        <div className="absolute top-full left-0 right-0 mt-2 rounded-xl border bg-card shadow-lg z-50 overflow-hidden">
+        <div className="absolute left-0 right-0 top-full z-50 mt-2 overflow-hidden rounded-2xl border border-black/5 bg-white shadow-xl shadow-emerald-950/10">
           {results.length === 0 ? (
-            <div className="px-4 py-6 text-center text-sm text-muted-foreground">No matches found</div>
+            <div className="px-4 py-6 text-center text-sm text-muted-foreground">
+              No matches found
+            </div>
           ) : (
-            <ul className="max-h-80 overflow-y-auto py-1">
-              {results.map((item) => (
+            <ul className="max-h-80 overflow-y-auto p-1.5">
+              {results.map((item, idx) => (
                 <li key={`${item.kind}-${item.id}`}>
                   <button
+                    type="button"
                     onClick={() => go(item)}
-                    className="w-full flex items-start gap-3 px-3 py-2.5 hover:bg-accent text-left"
+                    onMouseEnter={() => setActiveIndex(idx)}
+                    className={cn(
+                      "flex w-full items-start gap-3 rounded-xl px-3 py-2.5 text-left transition-colors",
+                      idx === activeIndex ? "bg-emerald-50" : "hover:bg-black/[0.03]"
+                    )}
                   >
                     <span
                       className={cn(
-                        "mt-0.5 h-8 w-8 shrink-0 rounded-lg grid place-items-center",
+                        "mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg",
                         item.kind === "farm" && "bg-emerald-100 text-emerald-700",
                         item.kind === "policy" && "bg-blue-100 text-blue-700",
                         item.kind === "claim" && "bg-amber-100 text-amber-700"
                       )}
                     >
                       {item.kind === "farm" ? (
-                        <Sprout className="h-4 w-4" />
+                        <Sprout className="h-4 w-4" aria-hidden="true" />
                       ) : item.kind === "policy" ? (
-                        <FileText className="h-4 w-4" />
+                        <FileText className="h-4 w-4" aria-hidden="true" />
                       ) : (
-                        <MessageSquare className="h-4 w-4" />
+                        <MessageSquare className="h-4 w-4" aria-hidden="true" />
                       )}
                     </span>
-                    <span className="flex-1 min-w-0 text-left">
-                      <span className="block text-sm font-medium truncate">{item.title}</span>
-                      <span className="block text-xs text-muted-foreground truncate">{item.subtitle}</span>
+                    <span className="min-w-0 flex-1 text-left">
+                      <span className="block truncate text-sm font-medium">{item.title}</span>
+                      <span className="block truncate text-xs text-muted-foreground">
+                        {item.subtitle}
+                      </span>
                     </span>
-                    <span className="shrink-0 text-[10px] uppercase tracking-wide text-muted-foreground mt-1">
+                    <span className="mt-1 shrink-0 text-[10px] uppercase tracking-wide text-muted-foreground">
                       {item.kind}
                     </span>
                   </button>

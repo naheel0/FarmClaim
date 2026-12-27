@@ -5,7 +5,6 @@ import dynamic from "next/dynamic";
 import { useApp } from "@/lib/store";
 import { farmsApi } from "@/lib/api";
 import type { FarmResponseDto, CreateFarmRequestDto } from "@/lib/types";
-import { PageHeader } from "@/components/layout/DashboardShell";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,19 +18,36 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Badge } from "@/components/ui/badge";
 import {
   Plus,
   MapPin,
-  AreaChart,
+  ArrowLeft,
+  ArrowUpRight,
   FileText,
   ClipboardList,
   Edit2,
   Trash2,
   Sprout,
   Loader2,
+  Tractor,
+  ShieldCheck,
+  Layers,
+  Sparkles,
 } from "lucide-react";
-import { formatDate, formatINR } from "@/lib/utils";
+import { cn, formatDate } from "@/lib/utils";
+import {
+  CardHeading,
+  EmptyState,
+  FarmerPageHeader,
+  StatCard,
+  primaryButton,
+  protectedPill,
+  softButton,
+  tileLabel,
+  tileSurface,
+  uncoveredPill,
+} from "@/components/farmer/farmer-ui";
+import { roundHa } from "@/components/farmer/overview-extras";
 import { toast } from "sonner";
 import {
   AlertDialog,
@@ -76,16 +92,21 @@ export function FarmsPage() {
     return <FarmDetail id={detailId} />;
   }
 
+  const totalHectares = farms.reduce((sum, f) => sum + (f.areaInHectares ?? 0), 0);
+  const coveredFarms = farms.filter((f) => (f.policiesCount ?? 0) > 0).length;
+  const totalPolicies = farms.reduce((sum, f) => sum + (f.policiesCount ?? 0), 0);
+  const totalClaims = farms.reduce((sum, f) => sum + (f.claimsCount ?? 0), 0);
+
   return (
     <div>
-      <PageHeader
-        title="My Farms"
+      <FarmerPageHeader
+        title="My farms"
         subtitle="Manage your registered farm plots and their details."
         actions={
           <Dialog open={createOpen} onOpenChange={setCreateOpen}>
             <DialogTrigger asChild>
-              <Button className="bg-emerald-700 hover:bg-emerald-800 text-white gap-1.5">
-                <Plus className="h-4 w-4" />
+              <Button className={primaryButton}>
+                <Plus className="h-4 w-4" aria-hidden="true" />
                 Add farm
               </Button>
             </DialogTrigger>
@@ -105,121 +126,155 @@ export function FarmsPage() {
       />
 
       {loading ? (
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {Array.from({ length: 3 }).map((_, i) => (
-            <Skeleton key={i} className="h-64 rounded-xl" />
-          ))}
-        </div>
+        <>
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <Skeleton key={i} className="h-[8.5rem] rounded-[1.4rem]" />
+            ))}
+          </div>
+          <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {Array.from({ length: 3 }).map((_, i) => (
+              <Skeleton key={i} className="h-64 rounded-[1.4rem]" />
+            ))}
+          </div>
+        </>
       ) : farms.length === 0 ? (
-        <Card>
-          <CardContent className="py-16 text-center">
-            <div className="h-14 w-14 rounded-full bg-emerald-100 mx-auto grid place-items-center mb-4">
-              <Sprout className="h-7 w-7 text-emerald-700" />
-            </div>
-            <h3 className="font-serif text-xl font-semibold">No farms registered yet</h3>
-            <p className="text-muted-foreground mt-1 max-w-sm mx-auto">
-              Add your first farm plot to start buying crop insurance and filing claims.
-            </p>
-            <Button
-              onClick={() => setCreateOpen(true)}
-              className="mt-5 bg-emerald-700 hover:bg-emerald-800 text-white gap-1.5"
-            >
-              <Plus className="h-4 w-4" /> Register your first farm
+        <EmptyState
+          icon={Sprout}
+          title="No farms registered yet"
+          description="Add your first farm plot to start buying crop insurance and filing claims."
+          action={
+            <Button onClick={() => setCreateOpen(true)} className={primaryButton}>
+              <Plus className="h-4 w-4" aria-hidden="true" /> Register your first farm
             </Button>
-          </CardContent>
-        </Card>
+          }
+        />
       ) : (
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {farms.map((farm) => (
-            <Card key={farm.id} className="overflow-hidden hover:shadow-lg transition-shadow group">
-              <div className="relative h-32 bg-emerald-100 overflow-hidden">
-                <img
-                  src={`https://images.unsplash.com/photo-1574943320219-553eb213f72d?w=600&q=80&sat=-30`}
-                  alt="Farm"
-                  className="w-full h-full object-cover transition-transform group-hover:scale-105"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-emerald-950/70 to-transparent" />
-                <div className="absolute bottom-3 left-3 right-3 text-white">
-                  <div className="flex items-center gap-1.5 text-xs opacity-90">
-                    <MapPin className="h-3 w-3" />
-                    {farm.address ?? "No address"}
-                  </div>
-                  <div className="font-serif text-lg font-semibold mt-0.5">
-                    {farm.name}
-                  </div>
-                </div>
-                {!farm.isActive && (
-                  <div className="absolute top-3 right-3 bg-stone-700 text-white text-[10px] uppercase tracking-wide px-2 py-0.5 rounded-full">
-                    Inactive
-                  </div>
-                )}
-              </div>
-              <CardContent className="p-5">
-                <div className="grid grid-cols-3 gap-2 text-center">
-                  <div>
-                    <div className="text-lg font-bold text-emerald-700">
-                      {farm.areaInHectares}
+        <>
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <StatCard
+              dark
+              label="Total farms"
+              value={farms.length}
+              note={
+                totalHectares > 0
+                  ? `${roundHa(totalHectares)} ha under management`
+                  : "Add your first farm"
+              }
+              icon={Tractor}
+            />
+            <StatCard
+              label="Covered farms"
+              value={`${coveredFarms}/${farms.length}`}
+              note={coveredFarms === farms.length ? "Every farm has cover" : "Add cover to the rest"}
+              icon={ShieldCheck}
+            />
+            <StatCard label="Policies" value={totalPolicies} note="Across all your farms" icon={FileText} />
+            <StatCard label="Claims" value={totalClaims} note="Filed across your farms" icon={ClipboardList} />
+          </div>
+
+          <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {farms.map((farm) => {
+              const covered = (farm.policiesCount ?? 0) > 0;
+              return (
+                <Card
+                  key={farm.id}
+                  className="group overflow-hidden transition-all hover:-translate-y-0.5 hover:shadow-[0_18px_36px_-28px_rgba(12,60,40,0.35)]"
+                >
+                  <div className="relative h-32 overflow-hidden bg-emerald-100">
+                    <img
+                      src={`https://images.unsplash.com/photo-1574943320219-553eb213f72d?w=600&q=80&sat=-30`}
+                      alt="Farm"
+                      className="h-full w-full object-cover transition-transform group-hover:scale-105"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-emerald-950/75 via-emerald-950/10 to-transparent" />
+                    <div className="absolute right-3 top-3 flex items-center gap-1.5">
+                      {!farm.isActive && (
+                        <span className="rounded-full bg-white/90 px-2.5 py-0.5 text-[11px] font-medium text-stone-700">
+                          Inactive
+                        </span>
+                      )}
+                      <span className={cn("shadow-sm", covered ? protectedPill : uncoveredPill)}>
+                        {covered ? "Protected" : "Not covered"}
+                      </span>
                     </div>
-                    <div className="text-[10px] uppercase tracking-wide text-muted-foreground">
-                      Hectares
+                    <div className="absolute bottom-3 left-3 right-3 text-white">
+                      <div className="flex items-center gap-1.5 text-xs text-white/80">
+                        <MapPin className="h-3 w-3" aria-hidden="true" />
+                        {farm.address ?? "No address"}
+                      </div>
+                      <div className="mt-0.5 font-serif text-lg font-semibold">{farm.name}</div>
                     </div>
                   </div>
-                  <div>
-                    <div className="text-lg font-bold text-amber-700">
-                      {farm.policiesCount}
+                  <CardContent className="p-5">
+                    <div className="grid grid-cols-3 gap-2">
+                      <div className="rounded-2xl bg-black/[0.03] px-2 py-3 text-center">
+                        <div className="text-lg font-semibold leading-none text-foreground">
+                          {roundHa(farm.areaInHectares ?? 0)}
+                        </div>
+                        <div className="mt-1.5 text-[10px] font-medium uppercase tracking-[0.12em] text-black/40">
+                          Hectares
+                        </div>
+                      </div>
+                      <div className="rounded-2xl bg-black/[0.03] px-2 py-3 text-center">
+                        <div className="text-lg font-semibold leading-none text-emerald-700">
+                          {farm.policiesCount}
+                        </div>
+                        <div className="mt-1.5 text-[10px] font-medium uppercase tracking-[0.12em] text-black/40">
+                          Policies
+                        </div>
+                      </div>
+                      <div className="rounded-2xl bg-black/[0.03] px-2 py-3 text-center">
+                        <div className="text-lg font-semibold leading-none text-amber-700">
+                          {farm.claimsCount}
+                        </div>
+                        <div className="mt-1.5 text-[10px] font-medium uppercase tracking-[0.12em] text-black/40">
+                          Claims
+                        </div>
+                      </div>
                     </div>
-                    <div className="text-[10px] uppercase tracking-wide text-muted-foreground">
-                      Policies
+                    {typeof farm.latitude === "number" && typeof farm.longitude === "number" && (
+                      <a
+                        href={`https://www.openstreetmap.org/?mlat=${farm.latitude}&mlon=${farm.longitude}#map=15/${farm.latitude}/${farm.longitude}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="mt-3 flex items-center justify-center gap-1 text-xs text-emerald-700 hover:underline"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <MapPin className="h-3 w-3" aria-hidden="true" />
+                        <span className="font-mono text-[11px]">
+                          {farm.latitude.toFixed(4)}°, {farm.longitude.toFixed(4)}°
+                        </span>
+                      </a>
+                    )}
+                    <div className="mt-2 text-center text-xs text-black/45">
+                      Registered {formatDate(farm.createdAt)}
                     </div>
-                  </div>
-                  <div>
-                    <div className="text-lg font-bold text-blue-700">
-                      {farm.claimsCount}
+                    <div className="mt-4 flex gap-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setEditing(farm)}
+                        className={cn(softButton, "h-9 flex-1 text-xs")}
+                      >
+                        <Edit2 className="h-3.5 w-3.5" aria-hidden="true" /> Edit
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="icon"
+                        onClick={() => setDeleting(farm)}
+                        aria-label={`Delete ${farm.name ?? "farm"}`}
+                        className="h-9 w-9 rounded-full border-black/10 text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      </Button>
                     </div>
-                    <div className="text-[10px] uppercase tracking-wide text-muted-foreground">
-                      Claims
-                    </div>
-                  </div>
-                </div>
-                {typeof farm.latitude === "number" && typeof farm.longitude === "number" && (
-                  <a
-                    href={`https://www.openstreetmap.org/?mlat=${farm.latitude}&mlon=${farm.longitude}#map=15/${farm.latitude}/${farm.longitude}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="mt-3 flex items-center justify-center gap-1 text-xs text-emerald-700 hover:underline"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    <MapPin className="h-3 w-3" />
-                    <span className="font-mono">
-                      {farm.latitude.toFixed(4)}°, {farm.longitude.toFixed(4)}°
-                    </span>
-                  </a>
-                )}
-                <div className="text-xs text-muted-foreground mt-3 text-center">
-                  Registered {formatDate(farm.createdAt)}
-                </div>
-                <div className="flex gap-2 mt-4">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setEditing(farm)}
-                    className="flex-1 gap-1.5"
-                  >
-                    <Edit2 className="h-3.5 w-3.5" /> Edit
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setDeleting(farm)}
-                    className="text-rose-600 hover:text-rose-700 hover:bg-rose-50"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
+                  </CardContent>
+                </Card>
+              );
+            })}
+          </div>
+        </>
       )}
 
       {/* Edit dialog */}
@@ -401,54 +456,63 @@ function FarmDetail({ id }: { id: string }) {
   if (loading) return <Skeleton className="h-96 rounded-xl" />;
   if (!farm) return <div>Farm not found.</div>;
 
+  const hasCoords =
+    typeof farm.latitude === "number" && typeof farm.longitude === "number";
+
   return (
-    <div className="max-w-4xl mx-auto">
+    <div className="mx-auto max-w-4xl">
       <Button
         variant="ghost"
         size="sm"
         onClick={() => navigate("/dashboard/farms")}
-        className="mb-4"
+        className="-ml-2 mb-4 h-9 gap-1.5 rounded-full px-3 text-xs text-black/55 hover:bg-black/[0.04] hover:text-foreground"
       >
-        ← Back to farms
+        <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back to farms
       </Button>
-      <PageHeader
+      <FarmerPageHeader
         title={farm.name ?? "Farm details"}
         subtitle={farm.address ?? "No address"}
         actions={
-          <div className="flex gap-2">
-            {!farm.isActive && (
-              <Badge variant="secondary" className="bg-stone-100 text-stone-700">Inactive</Badge>
-            )}
-          </div>
+          !farm.isActive ? (
+            <span className="inline-flex h-8 items-center rounded-full bg-stone-100 px-3 text-xs font-medium text-stone-700">
+              Inactive
+            </span>
+          ) : undefined
         }
       />
 
-      <div className="grid lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 space-y-6">
-          {typeof farm.latitude === "number" && typeof farm.longitude === "number" && (
+      <div className="grid gap-5 lg:grid-cols-3">
+        <div className="space-y-5 lg:col-span-2">
+          {hasCoords && (
             <Card>
-              <CardContent className="p-6">
-                <h3 className="font-serif text-lg font-semibold mb-4">Location</h3>
-                <div className="aspect-video rounded-lg overflow-hidden bg-muted">
+              <CardContent className="p-5 sm:p-6">
+                <CardHeading
+                  icon={MapPin}
+                  title="Location"
+                  subtitle="Coordinates power satellite and weather checks during claims."
+                />
+                <div className="mt-4 aspect-video overflow-hidden rounded-2xl bg-muted">
                   <iframe
                     title="Farm location"
                     width="100%"
                     height="100%"
                     frameBorder="0"
-                    src={`https://www.openstreetmap.org/export/embed.html?bbox=${farm.longitude - 0.01}%2C${farm.latitude - 0.01}%2C${farm.longitude + 0.01}%2C${farm.latitude + 0.01}&layer=mapnik&marker=${farm.latitude}%2C${farm.longitude}`}
-                    className="w-full h-full"
+                    src={`https://www.openstreetmap.org/export/embed.html?bbox=${farm.longitude! - 0.01}%2C${farm.latitude! - 0.01}%2C${farm.longitude! + 0.01}%2C${farm.latitude! + 0.01}&layer=mapnik&marker=${farm.latitude}%2C${farm.longitude}`}
+                    className="h-full w-full"
                   />
                 </div>
-                <div className="flex items-center gap-2 mt-3 text-sm text-muted-foreground">
-                  <MapPin className="h-4 w-4 text-emerald-700" />
-                  <span className="font-mono">{farm.latitude.toFixed(5)}°, {farm.longitude.toFixed(5)}°</span>
+                <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-foreground/70">
+                  <MapPin className="h-4 w-4 text-emerald-700" aria-hidden="true" />
+                  <span className="font-mono text-xs">
+                    {farm.latitude!.toFixed(5)}°, {farm.longitude!.toFixed(5)}°
+                  </span>
                   <a
                     href={`https://www.openstreetmap.org/?mlat=${farm.latitude}&mlon=${farm.longitude}#map=15/${farm.latitude}/${farm.longitude}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-emerald-700 hover:underline ml-auto text-xs"
+                    className="ml-auto inline-flex items-center gap-1 rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-800 transition-colors hover:bg-emerald-100"
                   >
-                    Open in OSM →
+                    Open in OSM <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
                   </a>
                 </div>
               </CardContent>
@@ -456,65 +520,69 @@ function FarmDetail({ id }: { id: string }) {
           )}
 
           <Card>
-            <CardContent className="p-6 space-y-4">
-              <h3 className="font-serif text-lg font-semibold">Farm details</h3>
-              <div className="grid sm:grid-cols-2 gap-4 text-sm">
-                <div>
-                  <div className="text-xs text-muted-foreground uppercase tracking-wide">Name</div>
-                  <div className="font-medium mt-1">{farm.name}</div>
-                </div>
-                <div>
-                  <div className="text-xs text-muted-foreground uppercase tracking-wide">Area</div>
-                  <div className="font-medium mt-1">{farm.areaInHectares} hectares</div>
-                </div>
-                <div>
-                  <div className="text-xs text-muted-foreground uppercase tracking-wide">Address</div>
-                  <div className="font-medium mt-1">{farm.address ?? "—"}</div>
-                </div>
-                <div>
-                  <div className="text-xs text-muted-foreground uppercase tracking-wide">Registered</div>
-                  <div className="font-medium mt-1">{formatDate(farm.createdAt)}</div>
-                </div>
-                <div>
-                  <div className="text-xs text-muted-foreground uppercase tracking-wide">Policies</div>
-                  <div className="font-medium mt-1">{farm.policiesCount}</div>
-                </div>
-                <div>
-                  <div className="text-xs text-muted-foreground uppercase tracking-wide">Claims</div>
-                  <div className="font-medium mt-1">{farm.claimsCount}</div>
-                </div>
+            <CardContent className="p-5 sm:p-6">
+              <CardHeading
+                icon={Sprout}
+                title="Farm details"
+                subtitle="Registered plot information"
+              />
+              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                {[
+                  { label: "Name", value: farm.name ?? "—" },
+                  { label: "Area", value: `${roundHa(farm.areaInHectares ?? 0)} hectares` },
+                  { label: "Address", value: farm.address ?? "—" },
+                  { label: "Registered", value: formatDate(farm.createdAt) },
+                  { label: "Policies", value: `${farm.policiesCount}` },
+                  { label: "Claims", value: `${farm.claimsCount}` },
+                ].map((item) => (
+                  <div key={item.label} className={tileSurface}>
+                    <div className={tileLabel}>{item.label}</div>
+                    <div className="mt-1 text-sm font-medium">{item.value}</div>
+                  </div>
+                ))}
               </div>
             </CardContent>
           </Card>
         </div>
 
-        <div className="space-y-4">
+        <div className="space-y-5">
           <Card>
-            <CardContent className="p-6">
-              <h3 className="font-serif text-lg font-semibold mb-4">Quick actions</h3>
-              <div className="space-y-2">
+            <CardContent className="p-5 sm:p-6">
+              <CardHeading icon={Sparkles} title="Quick actions" subtitle="Cover this farm" />
+              <div className="mt-4 space-y-2">
                 <Button
-                  variant="outline"
                   className="w-full justify-start gap-2"
                   onClick={() => navigate("/dashboard/policies/new")}
                 >
-                  <FileText className="h-4 w-4" /> Buy policy for this farm
+                  <FileText className="h-4 w-4" aria-hidden="true" /> Buy policy for this farm
                 </Button>
                 <Button
                   variant="outline"
                   className="w-full justify-start gap-2"
                   onClick={() => navigate("/dashboard/claims/new")}
                 >
-                  <ClipboardList className="h-4 w-4" /> File a claim
+                  <ClipboardList className="h-4 w-4" aria-hidden="true" /> File a claim
                 </Button>
               </div>
             </CardContent>
           </Card>
-          <Card className="bg-emerald-50 border-emerald-200">
-            <CardContent className="p-6 text-center">
-              <div className="text-xs uppercase tracking-wide text-emerald-700">Total area</div>
-              <div className="font-serif text-3xl font-bold text-emerald-700 mt-1">
-                {farm.areaInHectares} ha
+          <Card className="fc-dark-card relative overflow-hidden border-0 bg-[#0c5038] text-white">
+            <div
+              className="pointer-events-none absolute -right-10 -top-14 h-48 w-48 rounded-full bg-emerald-400/25 blur-3xl"
+              aria-hidden="true"
+            />
+            <div
+              className="leaf-pattern pointer-events-none absolute inset-0 opacity-25"
+              aria-hidden="true"
+            />
+            <CardContent className="relative p-6">
+              <div className="text-xs font-medium text-emerald-100/75">Total area</div>
+              <div className="mt-2 font-serif text-3xl font-semibold">
+                {roundHa(farm.areaInHectares ?? 0)} ha
+              </div>
+              <div className="mt-3 flex items-center gap-1.5 text-xs text-emerald-100/75">
+                <Layers className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
+                {farm.isActive ? "Actively cultivated" : "Currently inactive"}
               </div>
             </CardContent>
           </Card>

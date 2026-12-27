@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import { useApp } from "@/lib/store";
 import { farmerApi, authApi } from "@/lib/api";
 import type { FarmerProfileDto } from "@/lib/types";
-import { PageHeader } from "@/components/layout/DashboardShell";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,7 +19,13 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { Mail, Phone, User, Calendar, Save, Loader2, Shield, Leaf, Pencil } from "lucide-react";
-import { formatDate, initials } from "@/lib/utils";
+import { cn, formatDate, initials } from "@/lib/utils";
+import {
+  CardHeading,
+  FarmerPageHeader,
+  primaryButton,
+  softButton,
+} from "@/components/farmer/farmer-ui";
 import { toast } from "sonner";
 
 export function ProfilePage() {
@@ -130,61 +135,61 @@ export function ProfilePage() {
     if (!open) resetEmailDialog();
   };
 
-  if (loading) return <Skeleton className="h-96 rounded-xl" />;
+  if (loading) return <Skeleton className="h-96 rounded-[1.4rem]" />;
 
   return (
     <div>
-      <PageHeader
-        title="Your Profile"
+      <FarmerPageHeader
+        title="Profile"
         subtitle="Manage your personal information and account details."
       />
 
-      <div className="grid lg:grid-cols-3 gap-6">
+      <div className="grid gap-5 lg:grid-cols-3">
         {/* Profile summary */}
-        <Card className="lg:col-span-1">
-          <CardContent className="p-6 text-center">
+        <Card>
+          <CardContent className="p-5 text-center sm:p-6">
             <div className="relative inline-block">
-              <Avatar className="h-24 w-24 bg-gradient-to-br from-emerald-500 to-green-700 text-white">
-                <AvatarFallback className="bg-transparent text-white text-3xl font-serif">
+              <Avatar className="h-24 w-24 bg-emerald-700 text-white ring-4 ring-emerald-50">
+                <AvatarFallback className="bg-transparent font-serif text-3xl text-white">
                   {initials(profile?.firstName, profile?.lastName)}
                 </AvatarFallback>
               </Avatar>
-              <div className="absolute -bottom-1 -right-1 h-8 w-8 rounded-full bg-emerald-100 border-2 border-card grid place-items-center">
-                <Shield className="h-4 w-4 text-emerald-700" />
+              <div className="absolute -bottom-1 -right-1 grid h-8 w-8 place-items-center rounded-full border-2 border-white bg-emerald-50 text-emerald-700">
+                <Shield className="h-4 w-4" aria-hidden="true" />
               </div>
             </div>
-            <h3 className="font-serif text-xl font-semibold mt-4">
+            <h2 className="mt-4 font-serif text-xl font-semibold">
               {profile?.firstName} {profile?.lastName}
-            </h3>
-            <p className="text-sm text-muted-foreground">{profile?.email}</p>
-            <Badge className="mt-3 bg-emerald-100 text-emerald-700 border-0">
-              <Leaf className="h-3 w-3 mr-1" />
+            </h2>
+            <p className="text-sm text-black/45">{profile?.email}</p>
+            <Badge className="mt-3 border-0 bg-emerald-100 text-emerald-900 hover:bg-emerald-100">
+              <Leaf className="h-3 w-3 mr-1" aria-hidden="true" />
               {profile?.role}
             </Badge>
 
-            <div className="grid grid-cols-3 gap-2 mt-6 pt-6 border-t">
-              <div>
-                <div className="text-2xl font-bold font-serif">{profile?.totalFarms ?? 0}</div>
-                <div className="text-xs text-muted-foreground uppercase tracking-wide">Farms</div>
+            <div className="mt-6 grid grid-cols-3 gap-2 border-t border-black/[0.05] pt-5">
+              <div className="rounded-2xl bg-black/[0.03] px-2 py-3">
+                <div className="text-xl font-semibold leading-none">{profile?.totalFarms ?? 0}</div>
+                <div className="mt-1.5 text-[10px] font-medium uppercase tracking-[0.12em] text-black/40">Farms</div>
               </div>
-              <div>
-                <div className="text-2xl font-bold font-serif">{profile?.totalPolicies ?? 0}</div>
-                <div className="text-xs text-muted-foreground uppercase tracking-wide">Policies</div>
+              <div className="rounded-2xl bg-black/[0.03] px-2 py-3">
+                <div className="text-xl font-semibold leading-none">{profile?.totalPolicies ?? 0}</div>
+                <div className="mt-1.5 text-[10px] font-medium uppercase tracking-[0.12em] text-black/40">Policies</div>
               </div>
-              <div>
-                <div className="text-2xl font-bold font-serif">{profile?.totalClaims ?? 0}</div>
-                <div className="text-xs text-muted-foreground uppercase tracking-wide">Claims</div>
+              <div className="rounded-2xl bg-black/[0.03] px-2 py-3">
+                <div className="text-xl font-semibold leading-none">{profile?.totalClaims ?? 0}</div>
+                <div className="mt-1.5 text-[10px] font-medium uppercase tracking-[0.12em] text-black/40">Claims</div>
               </div>
             </div>
 
-            <div className="mt-6 pt-6 border-t space-y-2 text-sm text-left">
-              <div className="flex items-center gap-2 text-muted-foreground">
-                <Calendar className="h-4 w-4" />
+            <div className="mt-5 space-y-2 border-t border-black/[0.05] pt-5 text-left text-sm text-black/55">
+              <div className="flex items-center gap-2">
+                <Calendar className="h-4 w-4 text-emerald-700" aria-hidden="true" />
                 Joined {formatDate(profile?.createdAt)}
               </div>
               {profile?.lastLoginAt && (
-                <div className="flex items-center gap-2 text-muted-foreground">
-                  <Calendar className="h-4 w-4" />
+                <div className="flex items-center gap-2">
+                  <Calendar className="h-4 w-4 text-emerald-700" aria-hidden="true" />
                   Last login {formatDate(profile.lastLoginAt)}
                 </div>
               )}
@@ -194,14 +199,18 @@ export function ProfilePage() {
 
         {/* Edit form */}
         <Card className="lg:col-span-2">
-          <CardContent className="p-6">
-            <h3 className="font-serif text-lg font-semibold mb-5">Edit details</h3>
-            <form onSubmit={onSave} className="space-y-4">
+          <CardContent className="p-5 sm:p-6">
+            <CardHeading
+              icon={User}
+              title="Edit details"
+              subtitle="Keep your contact information up to date"
+            />
+            <form onSubmit={onSave} className="mt-5 space-y-4">
               <div className="grid sm:grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="firstName">First name</Label>
                   <div className="relative">
-                    <User className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                    <User className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-black/35" aria-hidden="true" />
                     <Input
                       id="firstName"
                       value={firstName}
@@ -225,7 +234,7 @@ export function ProfilePage() {
                 <Label htmlFor="email">Email address</Label>
                 <div className="flex items-center gap-2">
                   <div className="relative flex-1">
-                    <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                    <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-black/35" aria-hidden="true" />
                     <Input
                       id="email"
                       value={profile?.email ?? ""}
@@ -238,9 +247,9 @@ export function ProfilePage() {
                     variant="outline"
                     size="sm"
                     onClick={() => setEmailDialogOpen(true)}
-                    className="shrink-0 gap-1.5"
+                    className={cn(softButton, "h-9 shrink-0 px-4 text-xs")}
                   >
-                    <Pencil className="h-3.5 w-3.5" />
+                    <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                     Change
                   </Button>
                 </div>
@@ -248,7 +257,7 @@ export function ProfilePage() {
               <div className="space-y-2">
                 <Label htmlFor="phone">Phone number</Label>
                 <div className="relative">
-                  <Phone className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                  <Phone className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-black/35" aria-hidden="true" />
                   <Input
                     id="phone"
                     value={phone}
@@ -258,13 +267,13 @@ export function ProfilePage() {
                   />
                 </div>
               </div>
-              <div className="flex justify-end pt-4 border-t">
+              <div className="flex justify-end border-t border-black/[0.05] pt-4">
                 <Button
                   type="submit"
                   disabled={saving || !isDirty}
-                  className="bg-emerald-700 hover:bg-emerald-800 text-white gap-1.5"
+                  className={primaryButton}
                 >
-                  {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                  {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" aria-hidden="true" />}
                   Save changes
                 </Button>
               </div>

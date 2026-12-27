@@ -4,40 +4,38 @@ import { useEffect, useState } from "react";
 import { useApp } from "@/lib/store";
 import { plansApi, farmsApi, policiesApi, paymentsApi } from "@/lib/api";
 import type { InsurancePlanDto, FarmResponseDto } from "@/lib/types";
-import { PageHeader } from "@/components/layout/DashboardShell";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@ui-sdk/react/select";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+  Dialog,
+  DialogContent,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   Sprout,
   Search,
-  Calendar,
   Shield,
   IndianRupee,
   Loader2,
   CheckCircle2,
   CreditCard,
+  ArrowRight,
 } from "lucide-react";
-import { formatINR } from "@/lib/utils";
+import { cn, formatINR } from "@/lib/utils";
+import {
+  EmptyState,
+  FarmerPageHeader,
+  focusRing,
+  primaryButton,
+  softButton,
+  tileLabel,
+  tileSurface,
+} from "@/components/farmer/farmer-ui";
 import { toast } from "sonner";
-
-const cropEmojis: Record<string, string> = {
-  Paddy: "🌾",
-  Wheat: "🌾",
-  Cotton: "🌱",
-  Sugarcane: "🎋",
-  Horticulture: "🍎",
-  Pulses: "🫘",
-};
 
 export function PlansBrowsePage() {
   const navigate = useApp((s) => s.navigate);
@@ -80,51 +78,64 @@ export function PlansBrowsePage() {
 
   return (
     <div>
-      <PageHeader
-        title="Browse Insurance Plans"
+      <FarmerPageHeader
+        title="Browse plans"
         subtitle="Compare and buy crop insurance plans tailored to your region and crop."
+        actions={
+          plans.length > 0 ? (
+            <span className="inline-flex h-11 items-center gap-2 rounded-full bg-white px-4 text-xs font-medium text-black/60 ring-1 ring-black/[0.06]">
+              <Sprout className="h-4 w-4 text-emerald-700" aria-hidden="true" />
+              {plans.filter((p) => p.isActive).length} active plans
+            </span>
+          ) : undefined
+        }
       />
 
-      <div className="flex flex-col sm:flex-row gap-3 mb-6">
+      <div className="mb-5 flex flex-col gap-3 sm:flex-row">
         <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-black/35" aria-hidden="true" />
           <Input
             placeholder="Search plans, providers, crops, categories..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="pl-9 h-11"
+            className="pl-10 h-11 bg-white"
           />
         </div>
-        <Select value={cropFilter} onValueChange={setCropFilter}>
-          <SelectTrigger className="w-full sm:w-48 h-11">
+        <Select value={cropFilter} onValueChange={(v) => setCropFilter(v ?? "All")}>
+          <SelectTrigger
+            aria-label="Filter plans by crop"
+            className="flex h-11 w-full items-center justify-between gap-2 rounded-full border border-black/5 bg-white px-4 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/50 sm:w-48"
+          >
             <SelectValue />
           </SelectTrigger>
-          <SelectContent>
+          <SelectContent className="z-50 mt-1 min-w-[11rem] rounded-2xl border border-black/5 bg-white p-1.5 shadow-xl shadow-emerald-950/10">
             {crops.map((c) => (
-              <SelectItem key={c} value={c}>{c === "All" ? "All crops" : c}</SelectItem>
+              <SelectItem
+                key={c}
+                value={c}
+                className="flex cursor-pointer items-center justify-between rounded-xl px-3 py-2 text-sm outline-none data-highlighted:bg-emerald-50 data-selected:font-medium data-selected:text-emerald-800"
+              >
+                {c === "All" ? "All crops" : c}
+              </SelectItem>
             ))}
           </SelectContent>
         </Select>
       </div>
 
       {loading ? (
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {Array.from({ length: 6 }).map((_, i) => (
-            <Skeleton key={i} className="h-72 rounded-xl" />
+            <Skeleton key={i} className="h-80 rounded-[1.4rem]" />
           ))}
         </div>
       ) : filtered.length === 0 ? (
-        <Card>
-          <CardContent className="py-16 text-center">
-            <div className="h-14 w-14 rounded-full bg-emerald-100 mx-auto grid place-items-center mb-4">
-              <Sprout className="h-7 w-7 text-emerald-700" />
-            </div>
-            <h3 className="font-serif text-xl font-semibold">No plans match your search</h3>
-            <p className="text-muted-foreground mt-1">Try a different crop or keyword.</p>
-          </CardContent>
-        </Card>
+        <EmptyState
+          icon={Sprout}
+          title="No plans match your search"
+          description="Try a different crop or keyword."
+        />
       ) : (
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {filtered.map((plan) => (
             <PlanBrowseCard
               key={plan.id}
@@ -170,55 +181,69 @@ function PlanBrowseCard({
 }) {
   return (
     <Card
-      className="overflow-hidden hover:shadow-lg transition-all hover:-translate-y-1 duration-300 flex flex-col cursor-pointer"
+      role="button"
+      tabIndex={0}
+      aria-label={`View details for ${plan.name}`}
+      className={cn(
+        "group flex flex-col overflow-hidden transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_18px_36px_-28px_rgba(12,60,40,0.35)]",
+        focusRing
+      )}
       onClick={onDetail}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onDetail();
+        }
+      }}
     >
-      <div className="relative min-h-28 bg-gradient-to-br from-emerald-600 via-emerald-700 to-green-800 p-5 text-white">
-        <div className="absolute inset-0 leaf-pattern opacity-20" />
-        <div className="relative flex items-start justify-between">
-          <div>
-            <Badge className="bg-white/20 text-white border-0">
-              {cropEmojis[plan.cropType] ?? "🌱"} {plan.cropType}
-            </Badge>
-            {plan.category && (
-              <Badge className="bg-white/10 text-white border-0 text-[10px] font-normal ml-1.5">
-                {plan.category}
+      <div className="relative min-h-28 bg-gradient-to-br from-emerald-700 via-emerald-800 to-[#0c5038] p-5 text-white">
+        <div className="leaf-pattern pointer-events-none absolute inset-0 opacity-20" aria-hidden="true" />
+        <div className="relative flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Badge className="inline-flex items-center gap-1 border-0 bg-white/15 text-white hover:bg-white/15">
+                <Sprout className="h-3.5 w-3.5" aria-hidden="true" /> {plan.cropType}
               </Badge>
-            )}
-            <div className="font-serif text-lg font-semibold mt-2">{plan.name}</div>
+              {plan.category && (
+                <Badge className="border-0 bg-white/10 text-[10px] font-normal text-white/90 hover:bg-white/10">
+                  {plan.category}
+                </Badge>
+              )}
+            </div>
+            <div className="mt-2 font-serif text-lg font-semibold">{plan.name}</div>
           </div>
-          <div className="text-right">
-            <div className="text-2xl font-bold">{plan.coveragePercentage}%</div>
-            <div className="text-[10px] uppercase tracking-wide opacity-80">coverage</div>
+          <div className="shrink-0 text-right">
+            <div className="text-2xl font-semibold leading-none">{plan.coveragePercentage}%</div>
+            <div className="mt-1 text-[10px] uppercase tracking-[0.12em] text-white/70">coverage</div>
           </div>
         </div>
       </div>
-      <CardContent className="p-5 flex-1 flex flex-col">
-        <div className="text-sm text-muted-foreground mb-4 line-clamp-3 flex-1">
+      <CardContent className="flex flex-1 flex-col p-5">
+        <div className="mb-4 line-clamp-3 flex-1 text-sm leading-relaxed text-black/50">
           {plan.description}
         </div>
-        <div className="space-y-2 text-sm border-t pt-3">
-          <div className="flex justify-between">
-            <span className="text-muted-foreground">Provider</span>
-            <span className="font-medium">{plan.provider}</span>
+        <div className="space-y-2 border-t border-black/[0.05] pt-3 text-sm">
+          <div className="flex justify-between gap-3">
+            <span className="text-black/45">Provider</span>
+            <span className="text-right font-medium">{plan.provider}</span>
           </div>
-          <div className="flex justify-between">
-            <span className="text-muted-foreground">Premium / ha</span>
+          <div className="flex justify-between gap-3">
+            <span className="text-black/45">Premium / ha</span>
             <span className="font-semibold">{formatINR(plan.premiumRatePerHectare)}</span>
           </div>
-          <div className="flex justify-between">
-            <span className="text-muted-foreground">Sum insured / ha</span>
+          <div className="flex justify-between gap-3">
+            <span className="text-black/45">Sum insured / ha</span>
             <span className="font-semibold text-emerald-700">
               {formatINR(plan.sumInsuredPerHectare)}
             </span>
           </div>
-          <div className="flex justify-between">
-            <span className="text-muted-foreground">Duration</span>
+          <div className="flex justify-between gap-3">
+            <span className="text-black/45">Duration</span>
             <span className="font-medium">{plan.policyDurationMonths} months</span>
           </div>
           {plan.supportsInstallments && (
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">Installments</span>
+            <div className="flex justify-between gap-3">
+              <span className="text-black/45">Installments</span>
               <span className="font-medium text-emerald-700">
                 {plan.installmentCount}× {plan.installmentFrequency}
               </span>
@@ -227,12 +252,31 @@ function PlanBrowseCard({
         </div>
         <Button
           onClick={(e) => { e.stopPropagation(); onBuy(); }}
-          className="w-full mt-5 bg-emerald-700 hover:bg-emerald-800 text-white"
+          className={cn(primaryButton, "mt-5 w-full")}
         >
-          Buy this plan
+          Buy this plan <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
         </Button>
       </CardContent>
     </Card>
+  );
+}
+
+function Fact({
+  label,
+  children,
+  accent,
+}: {
+  label: string;
+  children: React.ReactNode;
+  accent?: boolean;
+}) {
+  return (
+    <div className={tileSurface}>
+      <div className={tileLabel}>{label}</div>
+      <div className={cn("mt-1 text-sm font-semibold", accent ? "text-emerald-700" : "text-foreground")}>
+        {children}
+      </div>
+    </div>
   );
 }
 
@@ -250,114 +294,118 @@ function PlanDetailDialog({
   if (!planId) return null;
 
   return (
-    <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 grid place-items-center p-4" onClick={onClose}>
-      <Card className="w-full max-w-2xl max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
-        <CardContent className="p-6">
+    <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
+      <DialogContent className="max-h-[85vh] max-w-2xl overflow-y-auto p-0">
+        <DialogTitle className="sr-only">Plan details</DialogTitle>
+        <CardContent className="p-5 sm:p-6">
           {loading ? (
             <div className="space-y-4">
-              <Skeleton className="h-6 w-3/4" />
+              <Skeleton className="h-10 w-2/3 rounded-2xl" />
               <Skeleton className="h-4 w-1/2" />
-              <Skeleton className="h-32 w-full" />
+              <Skeleton className="h-32 w-full rounded-2xl" />
               <Skeleton className="h-4 w-full" />
               <Skeleton className="h-4 w-3/4" />
             </div>
           ) : plan ? (
             <>
-              <div className="flex items-start justify-between mb-5">
-                <div>
-                  <Badge className="bg-emerald-100 text-emerald-800 border-0 mb-2">
-                    {cropEmojis[plan.cropType] ?? "🌱"} {plan.cropType}
-                  </Badge>
-                  {plan.category && (
-                    <Badge variant="outline" className="border-emerald-200 text-emerald-800 ml-1.5">
-                      {plan.category}
-                    </Badge>
-                  )}
-                  <h3 className="font-serif text-xl font-semibold">{plan.name}</h3>
-                  <p className="text-sm text-muted-foreground">by {plan.provider}</p>
+              <div className="flex items-start justify-between gap-4">
+                <div className="flex min-w-0 items-start gap-3">
+                  <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-emerald-50 text-emerald-700">
+                    <Sprout className="h-5 w-5" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Badge className="border-0 bg-emerald-100 text-emerald-900 hover:bg-emerald-100">
+                        {plan.cropType}
+                      </Badge>
+                      {plan.category && (
+                        <Badge variant="outline" className="border-black/10 text-[10px] font-medium text-black/55">
+                          {plan.category}
+                        </Badge>
+                      )}
+                    </div>
+                    <h3 className="mt-1.5 font-serif text-xl font-semibold">{plan.name}</h3>
+                    <p className="text-sm text-black/45">by {plan.provider}</p>
+                  </div>
                 </div>
-                <div className="text-right">
-                  <div className="text-3xl font-bold font-serif text-emerald-700">{plan.coveragePercentage}%</div>
-                  <div className="text-xs text-muted-foreground uppercase tracking-wide">coverage</div>
+                <div className="mr-8 shrink-0 rounded-2xl bg-[#0c5038] px-4 py-3 text-center text-white">
+                  <div className="font-serif text-2xl font-semibold leading-none">
+                    {plan.coveragePercentage}%
+                  </div>
+                  <div className="mt-1 text-[10px] font-medium uppercase tracking-[0.12em] text-emerald-100/75">
+                    coverage
+                  </div>
                 </div>
               </div>
 
-              <div className="text-sm text-muted-foreground mb-5 leading-relaxed">
+              <div className="mt-5 rounded-2xl bg-black/[0.025] px-4 py-3 text-sm leading-relaxed text-foreground/80">
                 {plan.description}
               </div>
 
-              <div className="grid grid-cols-2 gap-4 text-sm border-t pt-5">
-                <div>
-                  <div className="text-xs text-muted-foreground uppercase tracking-wide">Premium rate / ha</div>
-                  <div className="font-semibold mt-1">{formatINR(plan.premiumRatePerHectare)}</div>
-                </div>
-                <div>
-                  <div className="text-xs text-muted-foreground uppercase tracking-wide">Sum insured / ha</div>
-                  <div className="font-semibold mt-1 text-emerald-700">{formatINR(plan.sumInsuredPerHectare)}</div>
-                </div>
-                <div>
-                  <div className="text-xs text-muted-foreground uppercase tracking-wide">Policy duration</div>
-                  <div className="font-medium mt-1">{plan.policyDurationMonths} months</div>
-                </div>
-                <div>
-                  <div className="text-xs text-muted-foreground uppercase tracking-wide">Status</div>
-                  <div className="mt-1">
-                    <Badge variant={plan.isActive ? "default" : "secondary"} className={plan.isActive ? "bg-emerald-700 text-white" : ""}>
-                      {plan.isActive ? "Active" : "Inactive"}
-                    </Badge>
-                  </div>
-                </div>
+              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                <Fact label="Premium rate / ha">{formatINR(plan.premiumRatePerHectare)}</Fact>
+                <Fact label="Sum insured / ha" accent>{formatINR(plan.sumInsuredPerHectare)}</Fact>
+                <Fact label="Policy duration">{plan.policyDurationMonths} months</Fact>
+                <Fact label="Status">
+                  <Badge
+                    className={
+                      plan.isActive
+                        ? "border-0 bg-emerald-100 text-emerald-900 hover:bg-emerald-100"
+                        : "border-0 bg-black/[0.06] text-black/60 hover:bg-black/[0.06]"
+                    }
+                  >
+                    {plan.isActive ? "Active" : "Inactive"}
+                  </Badge>
+                </Fact>
                 {(plan.minAreaInHectares != null || plan.maxAreaInHectares != null) && (
-                  <div>
-                    <div className="text-xs text-muted-foreground uppercase tracking-wide">Eligible farm area</div>
-                    <div className="font-medium mt-1">
-                      {plan.minAreaInHectares ?? 0} ha - {plan.maxAreaInHectares != null ? `${plan.maxAreaInHectares} ha` : "no upper limit"}
-                    </div>
-                  </div>
+                  <Fact label="Eligible farm area">
+                    {plan.minAreaInHectares ?? 0} ha - {plan.maxAreaInHectares != null ? `${plan.maxAreaInHectares} ha` : "no upper limit"}
+                  </Fact>
                 )}
                 {plan.supportsInstallments && (
-                  <div className="col-span-2">
-                    <div className="text-xs text-muted-foreground uppercase tracking-wide">Installment plan</div>
-                    <div className="font-medium mt-1 text-emerald-700">
+                  <div className="sm:col-span-2">
+                    <Fact label="Installment plan" accent>
                       {plan.installmentCount} payments of {formatINR(plan.premiumRatePerHectare / (plan.installmentCount ?? 1))}/ha · {plan.installmentFrequency}
-                    </div>
+                    </Fact>
                   </div>
                 )}
               </div>
 
               {(plan.coverageDetails || plan.exclusions || plan.termsAndConditions) && (
-                <div className="mt-5 pt-5 border-t space-y-4 text-sm">
+                <div className="mt-5 space-y-4 border-t border-black/[0.05] pt-5 text-sm">
                   {plan.coverageDetails && (
                     <section>
-                      <h4 className="font-semibold mb-1">Coverage details</h4>
-                      <p className="text-muted-foreground whitespace-pre-line leading-relaxed">{plan.coverageDetails}</p>
+                      <h4 className="mb-1 font-serif text-sm font-semibold">Coverage details</h4>
+                      <p className="text-black/55 whitespace-pre-line leading-relaxed">{plan.coverageDetails}</p>
                     </section>
                   )}
                   {plan.exclusions && (
                     <section>
-                      <h4 className="font-semibold mb-1">Exclusions</h4>
-                      <p className="text-muted-foreground whitespace-pre-line leading-relaxed">{plan.exclusions}</p>
+                      <h4 className="mb-1 font-serif text-sm font-semibold">Exclusions</h4>
+                      <p className="text-black/55 whitespace-pre-line leading-relaxed">{plan.exclusions}</p>
                     </section>
                   )}
                   {plan.termsAndConditions && (
                     <section>
-                      <h4 className="font-semibold mb-1">Terms &amp; conditions</h4>
-                      <p className="text-muted-foreground whitespace-pre-line leading-relaxed">{plan.termsAndConditions}</p>
+                      <h4 className="mb-1 font-serif text-sm font-semibold">Terms &amp; conditions</h4>
+                      <p className="text-black/55 whitespace-pre-line leading-relaxed">{plan.termsAndConditions}</p>
                     </section>
                   )}
                 </div>
               )}
 
-              <div className="flex gap-2 mt-6 pt-4 border-t">
-                <Button variant="outline" onClick={onClose} className="flex-1">Close</Button>
+              <div className="mt-6 flex gap-2 border-t border-black/[0.05] pt-4">
+                <Button variant="outline" onClick={onClose} className={cn(softButton, "h-10 flex-1 text-xs")}>
+                  Close
+                </Button>
               </div>
             </>
           ) : (
-            <div className="text-center py-8 text-muted-foreground">Plan not found.</div>
+            <div className="py-8 text-center text-sm text-black/45">Plan not found.</div>
           )}
         </CardContent>
-      </Card>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -480,7 +528,7 @@ function BuyPlanDialog({
                   onClose();
                   useApp.getState().navigate("/dashboard/farms");
                 }}
-                className="mt-3 bg-emerald-700 hover:bg-emerald-800 text-white"
+                className={cn(primaryButton, "mt-3")}
               >
                 Go to farms
               </Button>
@@ -489,14 +537,18 @@ function BuyPlanDialog({
             <>
               <div className="space-y-3">
                 <div>
-                  <label className="text-sm font-medium">Select farm</label>
-                  <Select value={farmId} onValueChange={setFarmId}>
-                    <SelectTrigger className="mt-1">
+                  <label className="block text-xs font-medium text-black/60">Select farm</label>
+                  <Select value={farmId} onValueChange={(v) => setFarmId(v ?? "")}>
+                    <SelectTrigger className="mt-1 flex h-11 w-full items-center justify-between gap-2 rounded-full border border-black/5 bg-white px-4 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/50">
                       <SelectValue />
                     </SelectTrigger>
-                    <SelectContent>
+                    <SelectContent className="z-50 mt-1 w-[var(--anchor-width,18rem)] min-w-[11rem] rounded-2xl border border-black/5 bg-white p-1.5 shadow-xl shadow-emerald-950/10">
                       {farms.map((f) => (
-                        <SelectItem key={f.id} value={f.id}>
+                        <SelectItem
+                          key={f.id}
+                          value={f.id}
+                          className="flex cursor-pointer items-center justify-between rounded-xl px-3 py-2 text-sm outline-none data-highlighted:bg-emerald-50 data-selected:font-medium data-selected:text-emerald-800"
+                        >
                           {f.name} · {f.areaInHectares} ha
                         </SelectItem>
                       ))}
@@ -504,7 +556,7 @@ function BuyPlanDialog({
                   </Select>
                 </div>
                 <div>
-                  <label className="text-sm font-medium">Start date</label>
+                  <label className="block text-xs font-medium text-black/60">Start date</label>
                   <Input
                     type="date"
                     value={startDate}
@@ -514,21 +566,21 @@ function BuyPlanDialog({
                 </div>
               </div>
 
-              <div className="rounded-lg bg-emerald-50 border border-emerald-200 p-4 mt-5 space-y-2 text-sm">
+              <div className="mt-5 space-y-2 rounded-2xl bg-emerald-50/70 p-4 text-sm ring-1 ring-emerald-100">
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground">{isInstallment ? '1st installment' : 'Premium'}</span>
+                  <span className="text-black/45">{isInstallment ? '1st installment' : 'Premium'}</span>
                   <span className="font-semibold">{formatINR(displayAmount)}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground">Sum insured</span>
+                  <span className="text-black/45">Sum insured</span>
                   <span className="font-semibold text-emerald-700">{formatINR(sumInsured)}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground">Coverage</span>
+                  <span className="text-black/45">Coverage</span>
                   <span>{plan.coveragePercentage}% of damage</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground">Duration</span>
+                  <span className="text-black/45">Duration</span>
                   <span>{plan.policyDurationMonths} months</span>
                 </div>
                 {plan.supportsInstallments && (
@@ -543,7 +595,7 @@ function BuyPlanDialog({
                   </p>
                 )}
                 {payStep !== "idle" && (
-                  <div className="mt-2 pt-2 border-t border-emerald-200 flex items-center gap-2 text-xs text-emerald-900">
+                  <div className="mt-2 pt-2 border-t border-emerald-100 flex items-center gap-2 text-xs text-emerald-900">
                     {payStep === "done" ? (
                       <CheckCircle2 className="h-3.5 w-3.5 text-emerald-700" />
                     ) : (
@@ -554,14 +606,14 @@ function BuyPlanDialog({
                 )}
               </div>
 
-              <div className="flex gap-2 mt-5">
-                <Button variant="outline" onClick={onClose} className="flex-1">
+              <div className="mt-5 flex gap-2">
+                <Button variant="outline" onClick={onClose} className="h-11 flex-1 rounded-full border-black/10">
                   Cancel
                 </Button>
                 <Button
                   onClick={buy}
                   disabled={saving || paying}
-                  className="flex-1 bg-emerald-700 hover:bg-emerald-800 text-white"
+                  className={cn(primaryButton, "flex-1 px-3")}
                 >
                   {saving || paying ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
